@@ -1,0 +1,9 @@
+{
+  "name": "catalogue-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mini-API catalogue pour le projet Ionic",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
