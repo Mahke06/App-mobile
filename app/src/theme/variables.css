@@ -1,0 +1,43 @@
+/* Moodwall : une interface simple, utilisable au clavier et sur mobile. */
+:root { color-scheme: light; --ion-font-family: system-ui, sans-serif; --ion-background-color: #f7f5fb; --ion-text-color: #242036; --ion-color-primary: #7153b5; --ion-color-primary-rgb: 113,83,181; --ion-color-primary-contrast: #fff; --ion-color-primary-shade: #63499f; --ion-color-primary-tint: #7f64bc; }
+.auth-shell { min-height: 100%; display: grid; place-items: center; padding: max(28px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom)); }
+.auth-card { width: 100%; max-width: 400px; }
+.brand { font-size: 2rem; font-weight: 800; letter-spacing: -.06em; margin: 0 0 36px; }
+.brand span { color: #7153b5; font-size: .65em; margin-left: 5px; }
+h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 8px; }
+.subtitle, .switch { color: #625b73; line-height: 1.6; }
+form { margin-top: 28px; }
+label { display: block; font-size: .9rem; font-weight: 600; margin: 18px 0 8px; }
+input { width: 100%; min-height: 48px; padding: 12px; border: 1px solid #c8c1d4; border-radius: 10px; background: white; color: #242036; font: inherit; }
+input:focus-visible { outline: 3px solid #7153b5; outline-offset: 2px; }
+ion-button { --border-radius: 10px; min-height: 46px; margin: 20px 0 0; text-transform: none; letter-spacing: 0; }
+.separator { display: flex; align-items: center; gap: 16px; color: #625b73; margin: 22px 0 0; }
+.separator::before, .separator::after { content: ''; height: 1px; background: #d9d2e3; flex: 1; }
+.switch { text-align: center; margin-top: 24px; font-size: .9rem; }
+a { color: #62419f; font-weight: 600; }
+.error { color: #a32232; line-height: 1.5; }
+.home { min-height: 100%; display: grid; place-items: center; }
+
+.wall-shell { min-height:100%; background:#f6f4f0; color:#211e30; font-family:Inter,system-ui,sans-serif; }
+.mast { padding:max(20px,env(safe-area-inset-top)) max(5vw,20px) 18px; border-bottom:1px solid #dad5ce; }
+.logo { font-weight:850; font-size:1.6rem; letter-spacing:-.07em; color:#252135; text-decoration:none; }
+.logo span { color:#8a59d7; font-size:.65em; margin-left:3px; }
+.sheet { max-width:680px; margin:auto; padding:28px 18px calc(110px + env(safe-area-inset-bottom)); overflow-wrap:anywhere; }
+.sheet h1 { font-size:clamp(2rem,7vw,3.3rem); letter-spacing:-.065em; margin:16px 0 24px; }
+.hero,.byline,.post footer,.dock { display:flex; align-items:center; gap:12px; }
+.hero { justify-content:space-between; }
+.sheet .pill { display:inline-block; border-radius:24px; padding:12px 18px; background:#54388b; color:white; text-decoration:none; font-weight:650; }
+.sheet button { border-radius:14px; padding:10px 14px; margin:4px 4px 4px 0; min-height:44px; color:#462e69; background:#eee9f4; }
+.sheet button:disabled { opacity:.55; }
+.post,.panel { background:#fff; border:1px solid #dfdad4; border-radius:20px; padding:clamp(16px,4vw,26px); margin:16px 0; }
+.post h2 a { color:inherit; text-decoration:none; } .post h2 { margin:20px 0 8px; }
+.avatar { display:inline-grid; place-items:center; border-radius:50%; width:38px; height:38px; background:#ecdcff; color:#543477; font-weight:750; }
+.byline small { margin-left:auto; color:#655f6b; } .body-text { white-space:pre-wrap; line-height:1.6; }
+.excerpt { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
+.post footer { flex-wrap:wrap; border-top:1px solid #eee9e4; padding-top:10px; font-size:.9rem; }
+.sheet textarea { display:block; width:100%; min-height:80px; resize:vertical; background:white; color:inherit; border:1px solid #c8c1d4; border-radius:10px; padding:12px; font:inherit; }
+.sheet :focus-visible,.dock :focus-visible { outline:3px solid #7650bb; outline-offset:2px; }
+.sheet [role=alert] { color:#962839; } .sheet form button { margin-top:16px; }
+.dock { position:fixed; z-index:2; bottom:0; left:0; width:100%; background:#262134; justify-content:center; padding:8px 10px max(8px,env(safe-area-inset-bottom)); }
+.dock a { color:#e6dfef; text-decoration:none; display:grid; justify-items:center; gap:3px; padding:6px 20px; border-radius:14px; font-size:.85rem; }
+.dock .router-link-active { background:#4d3e64; color:white; } .dock ion-icon { font-size:22px; }

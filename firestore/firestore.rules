@@ -1,0 +1,69 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function owner() { return signedIn() && resource.data.user_id == request.auth.uid; }
+    function text(value, maximum) { return value is string && value.size() > 0 && value.size() <= maximum; }
+    function dates() { return request.resource.data.created_at == request.time && request.resource.data.updated_at == request.time; }
+    function updated() { return request.resource.data.created_at == resource.data.created_at && request.resource.data.updated_at == request.time; }
+    function parentExists(id) { return id is string && exists(/databases/$(database)/documents/posts/$(id)) && get(/databases/$(database)/documents/posts/$(id)).data.get('supprime', false) == false; }
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(['username', 'email', 'created_at', 'updated_at'])
+        && request.resource.data.keys().hasOnly(['username', 'email', 'created_at', 'updated_at'])
+        && text(request.resource.data.username, 50)
+        && request.resource.data.email == request.auth.token.email && dates();
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username', 'email', 'updated_at'])
+        && text(request.resource.data.username, 50)
+        && request.resource.data.email == request.auth.token.email && updated();
+      allow delete: if false;
+    }
+    match /posts/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['user_id', 'title', 'content', 'created_at', 'updated_at'])
+        && request.resource.data.keys().hasOnly(['user_id', 'title', 'content', 'created_at', 'updated_at', 'auteur'])
+        && (!('auteur' in request.resource.data) || request.resource.data.auteur == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username)
+        && request.resource.data.user_id == request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && text(request.resource.data.title, 255) && text(request.resource.data.content, 100000) && dates();
+      allow update: if owner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'content', 'updated_at', 'supprime'])
+        && resource.data.get('supprime', false) == false
+        && request.resource.data.get('supprime', false) is bool
+        && text(request.resource.data.title, 255) && text(request.resource.data.content, 100000) && updated();
+      // La suppression avec dépendances doit passer par un backend en cascade.
+      allow delete: if false;
+    }
+    match /comments/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['user_id', 'post_id', 'content', 'created_at', 'updated_at'])
+        && request.resource.data.keys().hasOnly(['user_id', 'post_id', 'content', 'created_at', 'updated_at', 'auteur'])
+        && (!('auteur' in request.resource.data) || request.resource.data.auteur == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username)
+        && request.resource.data.user_id == request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && parentExists(request.resource.data.post_id)
+        && text(request.resource.data.content, 100000) && dates();
+      allow update: if owner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['content', 'updated_at'])
+        && text(request.resource.data.content, 100000) && updated();
+      allow delete: if owner();
+    }
+    match /reactions/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['user_id', 'post_id', 'created_at'])
+        && request.resource.data.keys().hasOnly(['user_id', 'post_id', 'created_at'])
+        && request.resource.data.user_id == request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && parentExists(request.resource.data.post_id)
+        && id == request.resource.data.post_id + '_' + request.auth.uid
+        && request.resource.data.created_at == request.time;
+      allow update: if false;
+      allow delete: if owner();
+    }
+  }
+}

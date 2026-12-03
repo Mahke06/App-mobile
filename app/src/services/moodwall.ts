@@ -1,0 +1,84 @@
+// Équivalent Firestore des écritures et de la vue définies dans db.sql.
+// Le schéma est contrôlé par firestore/firestore.rules, pas par CREATE TABLE.
+import { addDoc, collection, doc, getDoc, getDocs, getCountFromServer,
+  query, serverTimestamp, where, deleteDoc, updateDoc, setDoc, onSnapshot, orderBy, type Timestamp } from 'firebase/firestore';
+import { auth, db } from './firebase';
+import { assurerProfil } from './auth';
+
+async function uid() {
+  await auth.authStateReady();
+  if (!auth.currentUser) throw new Error('Connexion requise.');
+  await assurerProfil(auth.currentUser);
+  return auth.currentUser.uid;
+}
+export async function creerPost(title: string, content: string) {
+  return addDoc(collection(db, 'posts'), {
+    user_id: await uid(), auteur: await monNom(), title, content,
+    created_at: serverTimestamp(), updated_at: serverTimestamp(),
+  });
+}
+export async function creerCommentaire(postId: string, content: string) {
+  return addDoc(collection(db, 'comments'), {
+    user_id: await uid(), auteur: await monNom(), post_id: postId, content,
+    created_at: serverTimestamp(), updated_at: serverTimestamp(),
+  });
+}
+export async function creerReaction(postId: string) {
+  const userId = await uid();
+  return setDoc(doc(db, 'reactions', postId + '_' + userId), {
+    user_id: userId, post_id: postId, created_at: serverTimestamp(),
+  });
+}
+export async function reactionsDuPost(postId: string) {
+  const post = await getDoc(doc(db, 'posts', postId));
+  if (!post.exists()) throw new Error('Publication introuvable.');
+  const count = await getCountFromServer(query(collection(db, 'reactions'), where('post_id', '==', postId)));
+  return { post_id: post.id, post_title: post.data().title as string, reaction_count: count.data().count };
+}
+// Équivalent de la vue reaction_by_post, y compris les publications sans réaction.
+export async function reactionByPost() {
+  const posts = await getDocs(collection(db, 'posts'));
+  return Promise.all(posts.docs.map(post => reactionsDuPost(post.id)));
+}
+
+export async function monNom(): Promise<string> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Connexion requise.');
+  const profil = await getDoc(doc(db, 'users', user.uid));
+  return profil.data()?.username || user.displayName || 'Membre';
+}
+export interface Entree {
+  id: string;
+  user_id: string;
+  title?: string;
+  content?: string;
+  auteur?: string;
+  post_id?: string;
+  supprime?: boolean;
+  created_at?: Timestamp;
+}
+export function suivre(nom: 'posts' | 'comments' | 'reactions', recevoir: (docs: Entree[]) => void, erreur: (e: Error) => void) {
+  return onSnapshot(query(collection(db, nom), orderBy('created_at')), resultat => {
+    recevoir(resultat.docs.map(d => ({ ...d.data(), id: d.id }) as Entree));
+  }, erreur);
+}
+export function modifierPost(id: string, title: string, content: string) {
+  return updateDoc(doc(db, 'posts', id), { title, content, updated_at: serverTimestamp() });
+}
+export function retirerPost(id: string) {
+  return updateDoc(doc(db, 'posts', id), { supprime: true, title: 'Supprimé', content: 'Supprimé', updated_at: serverTimestamp() });
+}
+export function modifierCommentaire(id: string, content: string) {
+  return updateDoc(doc(db, 'comments', id), { content, updated_at: serverTimestamp() });
+}
+export function retirer(nom: 'comments' | 'reactions', id: string) {
+  return deleteDoc(doc(db, nom, id));
+}
+export function changerNom(id: string, username: string) {
+  return updateDoc(doc(db, 'users', id), { username, updated_at: serverTimestamp() });
+}
+
+export async function lirePost(id: string): Promise<Entree | null> {
+  const snap = await getDoc(doc(db, 'posts', id));
+  return snap.exists() ? { ...snap.data(), id } as Entree : null;
+}

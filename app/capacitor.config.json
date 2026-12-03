@@ -1,5 +1,13 @@
 {
-  "appId": "mg.itu.catalogue",
-  "appName": "Catalogue Mobile",
-  "webDir": "dist"
+  "appId": "com.moodwall",
+  "appName": "Moodwall",
+  "webDir": "dist",
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": [
+        "google.com"
+      ]
+    }
+  }
 }

@@ -1,5 +1,5 @@
 {
-  "name": "catalogue-mobile",
+  "name": "moodwall",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -8,16 +8,19 @@
     "dev": "vite",
     "typecheck": "vue-tsc --noEmit",
     "build": "vue-tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "android:prepare": "npm run build && node scripts/prepare-android.mjs"
   },
   "dependencies": {
-    "@capacitor/android": "^8.5.3",
+    "@capacitor-firebase/authentication": "^8.7.0",
+    "@capacitor/android": "8.5.3",
     "@capacitor/camera": "^8.2.5",
     "@capacitor/core": "8.5.3",
     "@capacitor/preferences": "^8.0.1",
     "@ionic/pwa-elements": "^3.4.0",
     "@ionic/vue": "9.0.7",
     "@ionic/vue-router": "9.0.7",
+    "firebase": "^12.19.0",
     "ionicons": "8.1.0",
     "vue": "3.5.43",
     "vue-router": "5.4.0"
