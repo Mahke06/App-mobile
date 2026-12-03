@@ -36,29 +36,18 @@
     <template v-else>
       <div class="section-head">
         <h2>Mes publications</h2>
-        <ion-button v-if="mine.length" size="small" router-link="/publier">＋ Publier</ion-button>
       </div>
 
-      <div v-if="loadError" class="state" role="alert">
-        <ion-icon :icon="cloudOfflineOutline" aria-hidden="true" />
-        <p>{{ loadError }}</p>
+      <WallState v-if="loadError" role="alert" :icon="cloudOfflineOutline" :message="loadError">
         <ion-button fill="outline" @click="retry"><ion-icon :icon="refreshOutline" slot="start" />Réessayer</ion-button>
-      </div>
-      <ion-card v-else-if="!loaded" class="skeleton" aria-hidden="true">
-        <ion-card-content>
-          <ion-skeleton-text :animated="true" style="width: 30%" />
-          <ion-skeleton-text :animated="true" style="height: 22px" />
-          <ion-skeleton-text :animated="true" style="width: 70%" />
-        </ion-card-content>
-      </ion-card>
-      <div v-else-if="!mine.length" class="state">
-        <ion-icon :icon="createOutline" aria-hidden="true" />
-        <h3>Ta première publication</h3>
-        <p>Elle apparaîtra ici une fois publiée.</p>
+      </WallState>
+      <WallSkeleton v-else-if="!loaded" />
+      <WallState v-else-if="!mine.length" :icon="createOutline"
+        title="Ta première publication" message="Elle apparaîtra ici une fois publiée.">
         <ion-button router-link="/publier">Écrire une publication</ion-button>
-      </div>
+      </WallState>
       <PostCard v-for="p in mine" :key="p.id" :post="p"
-        :hearts="hearts.filter(h => h.post_id === p.id)" :count="comments.filter(c => c.post_id === p.id).length" />
+        :hearts="reactionsDuPost(p.id)" :count="nbCommentaires(p.id)" />
     </template>
   </WallLayout>
 </template>
@@ -67,9 +56,11 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { IonButton, IonCard, IonCardContent, IonIcon, IonInput, IonLabel, IonNote, IonSegment,
-  IonSegmentButton, IonSkeletonText } from '@ionic/vue';
+  IonSegmentButton } from '@ionic/vue';
 import { cloudOfflineOutline, createOutline, refreshOutline } from 'ionicons/icons';
 import WallLayout from '../components/WallLayout.vue';
+import WallState from '../components/WallState.vue';
+import WallSkeleton from '../components/WallSkeleton.vue';
 import PostCard from '../components/PostCard.vue';
 import { useAction } from '../composables/useAction';
 import { useFeedback } from '../composables/useFeedback';
@@ -81,7 +72,7 @@ import { monNom, changerNom } from '../services/moodwall';
 const user = auth.currentUser;
 const route = useRoute(), router = useRouter();
 const account = computed(() => route.query.section === 'compte');
-const { feed, hearts, comments, loaded, loadError, retry } = useWall();
+const { feed, loaded, loadError, retry, reactionsDuPost, nbCommentaires } = useWall();
 const { run, busy } = useAction();
 const { toast, confirmer } = useFeedback();
 const mine = computed(() => feed.value.filter(post => post.user_id === user?.uid));
@@ -128,9 +119,9 @@ async function logout() {
 <style scoped>
 .identity { margin: 0 0 16px; overflow: hidden; border: 1px solid var(--mw-border); border-radius: 24px; box-shadow: var(--mw-shadow); }
 .cover { position: relative; height: 96px; overflow: hidden; background: var(--mw-primary); }
-.cover i { position: absolute; top: -150px; right: -6%; width: 65%; height: 230px; border: 24px solid #c9affa; border-radius: 50%; transform: rotate(-24deg); }
-.cover i:nth-child(2) { top: -108px; right: 17%; border-color: #9375c7; }
-.cover i:nth-child(3) { top: -88px; right: -17%; border-color: #f6c98e; }
+.cover i { position: absolute; top: -150px; right: -6%; width: 65%; height: 230px; border: 24px solid var(--mw-cover-1); border-radius: 50%; transform: rotate(-24deg); }
+.cover i:nth-child(2) { top: -108px; right: 17%; border-color: var(--mw-cover-2); }
+.cover i:nth-child(3) { top: -88px; right: -17%; border-color: var(--mw-cover-3); }
 .identity-body { position: relative; padding: 36px 20px 18px; }
 .monogram { position: absolute; top: -42px; left: 20px; display: grid; place-items: center; width: 68px; height: 68px; border: 4px solid var(--mw-surface); border-radius: 22px; background: var(--mw-primary-soft); color: var(--mw-primary-strong); font-size: 1.5rem; font-weight: 750; }
 .identity-body p { margin: 0 0 4px; color: var(--mw-text-muted); font-size: 0.88rem; }
@@ -143,13 +134,5 @@ ion-segment-button { min-height: 44px; }
 .account form ion-button { margin-top: 18px; min-height: 46px; }
 .logout { margin-top: 28px; min-height: 46px; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.section-head ion-button { min-height: 44px; }
 .section-head h2 { margin: 0; font-size: 1.25rem; }
-.state { padding: 40px 16px; text-align: center; color: var(--mw-text-muted); }
-.state ion-icon { font-size: 2.2rem; color: var(--mw-primary); }
-.state h3 { margin: 12px 0 4px; color: var(--mw-text); }
-.state p { margin: 0 0 16px; line-height: 1.5; }
-.state ion-button { min-height: 44px; }
-.skeleton { margin: 14px 0; border-radius: var(--mw-radius); box-shadow: none; }
-.skeleton ion-skeleton-text { margin: 8px 0; border-radius: 6px; }
 </style>

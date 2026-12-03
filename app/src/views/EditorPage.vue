@@ -1,11 +1,9 @@
 <template>
   <WallLayout :title="id ? 'Modifier' : 'Écrire'" :back="id ? '/publication/' + id : undefined">
-    <div v-if="error && !ready" class="state" role="alert">
-      <ion-icon :icon="alertCircleOutline" aria-hidden="true" />
-      <h2>Chargement impossible</h2>
-      <p>{{ error }}</p>
+    <WallState v-if="error && !ready" role="alert" tone="danger" :icon="alertCircleOutline"
+      title="Chargement impossible" :message="error">
       <ion-button fill="outline" @click="charger"><ion-icon :icon="refreshOutline" slot="start" />Réessayer</ion-button>
-    </div>
+    </WallState>
 
     <ion-card v-else-if="ready" class="editor">
       <ion-card-content>
@@ -13,7 +11,7 @@
           <ion-input v-model="title" fill="outline" label="Titre" label-placement="floating"
             required :maxlength="255" :counter="true" :disabled="busy" />
           <ion-textarea v-model="content" fill="outline" label="Message" label-placement="floating"
-            :rows="8" auto-grow required :maxlength="100000" :counter="true" :disabled="busy" class="message" />
+            :rows="8" auto-grow required :maxlength="5000" :counter="true" :disabled="busy" class="message" />
           <ion-button expand="block" type="submit" :disabled="busy">
             {{ busy ? 'Enregistrement…' : id ? 'Enregistrer' : 'Publier' }}
           </ion-button>
@@ -21,13 +19,7 @@
       </ion-card-content>
     </ion-card>
 
-    <ion-card v-else class="editor" aria-hidden="true">
-      <ion-card-content>
-        <ion-skeleton-text :animated="true" style="width: 30%; height: 18px" />
-        <ion-skeleton-text :animated="true" style="height: 46px; margin-top: 14px" />
-        <ion-skeleton-text :animated="true" style="height: 140px; margin-top: 22px" />
-      </ion-card-content>
-    </ion-card>
+    <WallSkeleton v-else />
 
     <ion-button v-if="id && ready" class="delete" expand="block" fill="outline" color="danger" :disabled="busy" @click="supprimer">
       Supprimer la publication
@@ -36,13 +28,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { IonButton, IonCard, IonCardContent, IonIcon, IonInput, IonSkeletonText, IonTextarea,
-  onIonViewWillEnter } from '@ionic/vue';
+import { IonButton, IonCard, IonCardContent, IonIcon, IonInput, IonTextarea, onIonViewWillEnter } from '@ionic/vue';
 import { alertCircleOutline, refreshOutline } from 'ionicons/icons';
 import WallLayout from '../components/WallLayout.vue';
+import WallState from '../components/WallState.vue';
+import WallSkeleton from '../components/WallSkeleton.vue';
 import { useAction } from '../composables/useAction';
+import { useEditorDraft } from '../composables/useEditorDraft';
 import { useFeedback } from '../composables/useFeedback';
 import { auth } from '../services/firebase';
 import { lirePost, creerPost, modifierPost, retirerPost } from '../services/moodwall';
@@ -51,15 +45,24 @@ const { id } = defineProps<{ id?: string }>();
 const router = useRouter();
 const { busy, error, run } = useAction();
 const { toast, confirmer } = useFeedback();
-const title = ref(''), content = ref(''), ready = ref(!id);
+const draft = useEditorDraft();
+const titreModifie = ref(''), contenuModifie = ref('');
+// En création, le brouillon partagé survit aux changements d'onglet ;
+// en modification, on garde les valeurs locales rechargées depuis Firestore.
+const title = computed({
+  get: () => (id ? titreModifie.value : draft.titre.value),
+  set: (valeur: string) => { if (id) titreModifie.value = valeur; else draft.titre.value = valeur; },
+});
+const content = computed({
+  get: () => (id ? contenuModifie.value : draft.contenu.value),
+  set: (valeur: string) => { if (id) contenuModifie.value = valeur; else draft.contenu.value = valeur; },
+});
+const ready = ref(!id);
 
 function charger() {
-  if (!id) {
-    title.value = '';
-    content.value = '';
-    ready.value = true;
-    return;
-  }
+  // Onglet « Écrire » : on conserve le brouillon entre deux passages.
+  // Seul le mode modification recharge depuis Firestore.
+  if (!id) return;
 
   ready.value = false;
   void run(async () => {
@@ -71,7 +74,9 @@ function charger() {
   });
 }
 
-onIonViewWillEnter(charger);
+onIonViewWillEnter(() => {
+  if (id) charger();
+});
 
 function save() {
   void run(async () => {
@@ -80,7 +85,9 @@ function save() {
     let target = id;
     if (target) await modifierPost(target, t, c);
     else target = (await creerPost(t, c)).id;
-    void toast(target === id ? 'Publication enregistrée.' : 'Publication publiée.', 'success');
+    // On ne vide le brouillon qu'après une publication réussie.
+    if (!id) { draft.titre.value = ''; draft.contenu.value = ''; }
+    void toast(id ? 'Publication enregistrée.' : 'Publication publiée.', 'success');
     await router.replace('/publication/' + target);
   });
 }
@@ -102,10 +109,5 @@ async function supprimer() {
 .editor ion-input { --border-radius: var(--mw-radius-sm); --background: var(--mw-surface); }
 .editor .message { margin-top: 22px; --border-radius: var(--mw-radius-sm); --background: var(--mw-surface); }
 .editor form ion-button { margin-top: 24px; min-height: 46px; }
-.state { padding: 48px 16px; text-align: center; color: var(--mw-text-muted); }
-.state ion-icon { font-size: 2.4rem; color: var(--mw-danger); }
-.state h2 { margin: 12px 0 4px; color: var(--mw-text); font-size: 1.2rem; }
-.state p { margin: 0 0 18px; line-height: 1.5; }
-.state ion-button { min-height: 44px; }
 .delete { margin-top: 24px; min-height: 44px; }
 </style>

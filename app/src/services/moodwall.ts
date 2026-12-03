@@ -55,8 +55,13 @@ export async function monNom(): Promise<string> {
   return profil.data()?.username || user.displayName || 'Membre';
 }
 
-export function suivre(nom: 'posts' | 'comments' | 'reactions', recevoir: (docs: Entree[]) => void, erreur: (e: Error) => void) {
-  return onSnapshot(query(collection(db, nom), orderBy('created_at')), resultat => {
+export function suivre(
+  nom: 'posts' | 'comments' | 'reactions',
+  recevoir: (docs: Entree[]) => void,
+  erreur: (e: Error) => void,
+  sens: 'asc' | 'desc' = 'asc',
+) {
+  return onSnapshot(query(collection(db, nom), orderBy('created_at', sens)), resultat => {
     recevoir(resultat.docs.map(d => ({ ...d.data(), id: d.id }) as Entree));
   }, erreur);
 }

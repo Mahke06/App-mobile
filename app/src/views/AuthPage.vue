@@ -14,10 +14,14 @@
               label-placement="floating" autocomplete="email" required :disabled="occupe" />
             <ion-input v-model="password" type="password" fill="outline" label="Mot de passe"
               label-placement="floating" :autocomplete="inscription ? 'new-password' : 'current-password'"
-              required :minlength="inscription ? 6 : undefined" :disabled="occupe" />
+              required :minlength="inscription ? 6 : undefined" :disabled="occupe">
+              <ion-input-password-toggle slot="end" />
+            </ion-input>
             <ion-input v-if="inscription" v-model="confirmation" type="password" fill="outline"
               label="Confirmer le mot de passe" label-placement="floating" autocomplete="new-password"
-              required :minlength="6" :disabled="occupe" />
+              required :minlength="6" :disabled="occupe">
+              <ion-input-password-toggle slot="end" />
+            </ion-input>
             <ion-button expand="block" type="submit" :disabled="occupe">
               {{ occupe ? 'Patiente…' : inscription ? 'S’inscrire' : 'Se connecter' }}
             </ion-button>
@@ -41,7 +45,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { IonPage, IonContent, IonInput, IonButton, IonIcon } from '@ionic/vue';
+import { IonPage, IonContent, IonInput, IonInputPasswordToggle, IonButton, IonIcon } from '@ionic/vue';
 import { logoGoogle } from 'ionicons/icons';
 import { connexion, inscription as creerCompte, connexionGoogle, messageErreur } from '../services/auth';
 import { useFeedback } from '../composables/useFeedback';

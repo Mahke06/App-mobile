@@ -1,26 +1,22 @@
 <template>
   <WallLayout title="Discussion" back="/accueil">
-    <div v-if="loadError" class="state" role="alert">
-      <ion-icon :icon="cloudOfflineOutline" aria-hidden="true" />
-      <h2>Connexion interrompue</h2>
-      <p>{{ loadError }}</p>
+    <WallState v-if="loadError" role="alert" :icon="cloudOfflineOutline"
+      title="Connexion interrompue" :message="loadError">
       <ion-button fill="outline" @click="retry"><ion-icon :icon="refreshOutline" slot="start" />Réessayer</ion-button>
-    </div>
+    </WallState>
 
-    <div v-else-if="!loaded" class="state" role="status">
+    <div v-else-if="!loaded" class="loading" role="status">
       <ion-spinner name="crescent" />
       <p>Chargement de la discussion…</p>
     </div>
 
-    <div v-else-if="!post" class="state">
-      <ion-icon :icon="alertCircleOutline" aria-hidden="true" />
-      <h2>Publication introuvable</h2>
-      <p>Elle a peut-être été supprimée.</p>
+    <WallState v-else-if="!post" :icon="alertCircleOutline"
+      title="Publication introuvable" message="Elle a peut-être été supprimée.">
       <ion-button router-link="/accueil">Retour au fil</ion-button>
-    </div>
+    </WallState>
 
     <template v-else>
-      <PostCard :post="post" :count="thread.length" :hearts="hearts.filter(h => h.post_id === id)" detail />
+      <PostCard :post="post" :count="thread.length" :hearts="reactionsDuPost(id)" detail />
 
       <h2 class="comments-title">{{ thread.length }} commentaire{{ thread.length > 1 ? 's' : '' }}</h2>
       <ion-card v-if="!thread.length" class="empty">
@@ -30,8 +26,11 @@
       <ion-card v-for="c in thread" :key="c.id" class="comment">
         <ion-card-content>
           <div class="comment-head">
-            <b>{{ c.auteur || 'Membre' }}</b>
-            <ion-note :title="formatDateTime(c.created_at)">{{ formatRelative(c.created_at) }}</ion-note>
+            <ion-avatar class="avatar" aria-hidden="true">{{ initiale(c.auteur) }}</ion-avatar>
+            <div class="who">
+              <b>{{ c.auteur || 'Membre' }}</b>
+              <ion-note :title="formatDateTime(c.created_at)">{{ formatRelative(c.created_at) }}</ion-note>
+            </div>
           </div>
           <p class="body-text">{{ c.content }}</p>
           <ion-note v-if="modifie(c)" class="modified" :title="formatDateTime(c.updated_at)">{{ modifie(c) }}</ion-note>
@@ -55,27 +54,33 @@
         </ion-card-content>
       </ion-card>
 
-      <ion-card class="reply">
-        <ion-card-content>
-          <form @submit.prevent="saveComment()">
-            <ion-textarea v-model="reply" fill="outline" label="Ton commentaire" label-placement="floating"
-              :rows="3" auto-grow required :maxlength="100000" :disabled="enCours('reply')" />
-            <ion-button expand="block" type="submit" :disabled="enCours('reply')">
-              {{ enCours('reply') ? 'Envoi…' : 'Commenter' }}
+    </template>
+
+    <template #footer>
+      <ion-footer v-if="post" class="composer">
+        <ion-toolbar>
+          <form class="composer-form" @submit.prevent="saveComment()">
+            <ion-textarea v-model="reply" class="composer-input" fill="solid" :rows="1" auto-grow
+              required :maxlength="100000" :disabled="enCours('reply')"
+              placeholder="Écris un commentaire…" aria-label="Ton commentaire" />
+            <ion-button type="submit" class="send" :disabled="enCours('reply') || !reply.trim()"
+              aria-label="Envoyer le commentaire">
+              <ion-icon :icon="paperPlaneOutline" />
             </ion-button>
           </form>
-        </ion-card-content>
-      </ion-card>
+        </ion-toolbar>
+      </ion-footer>
     </template>
   </WallLayout>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { IonButton, IonCard, IonCardContent, IonIcon, IonNote, IonSpinner, IonTextarea,
-  onIonViewWillEnter } from '@ionic/vue';
-import { alertCircleOutline, cloudOfflineOutline, refreshOutline } from 'ionicons/icons';
+import { IonAvatar, IonButton, IonCard, IonCardContent, IonFooter, IonIcon, IonNote, IonSpinner,
+  IonTextarea, IonToolbar, onIonViewWillEnter } from '@ionic/vue';
+import { alertCircleOutline, cloudOfflineOutline, paperPlaneOutline, refreshOutline } from 'ionicons/icons';
 import WallLayout from '../components/WallLayout.vue';
+import WallState from '../components/WallState.vue';
 import PostCard from '../components/PostCard.vue';
 import { useAction } from '../composables/useAction';
 import { useFeedback } from '../composables/useFeedback';
@@ -86,14 +91,15 @@ import type { Entree } from '../types/moodwall';
 import { formatDateTime, formatModification, formatRelative } from '../utils/format';
 
 const { id } = defineProps<{ id: string }>();
-const { feed, comments, hearts, loaded, loadError, retry } = useWall();
+const { feed, loaded, loadError, retry, reactionsDuPost, commentairesDuPost } = useWall();
 const { run, enCours } = useAction();
 const { toast, confirmer } = useFeedback();
 const post = computed(() => feed.value.find(p => p.id === id));
-const thread = computed(() => comments.value.filter(c => c.post_id === id));
+const thread = computed(() => commentairesDuPost(id));
 const reply = ref(''), draft = ref(''), edit = ref('');
 
 const modifie = (c: Entree) => formatModification(c.created_at, c.updated_at);
+const initiale = (auteur?: string) => (auteur || 'M').trim().charAt(0).toLocaleUpperCase('fr');
 
 onIonViewWillEnter(() => {
   reply.value = '';
@@ -132,22 +138,25 @@ async function supprimer(commentId: string) {
 </script>
 
 <style scoped>
-.state { display: grid; justify-items: center; gap: 6px; padding: 48px 16px; text-align: center; color: var(--mw-text-muted); }
-.state ion-icon { font-size: 2.4rem; color: var(--mw-primary); }
-.state h2 { margin: 8px 0 0; color: var(--mw-text); font-size: 1.2rem; }
-.state p { margin: 0 0 18px; line-height: 1.5; }
-.state ion-button { min-height: 44px; }
+.loading { display: grid; justify-items: center; gap: 10px; padding: 48px 16px; text-align: center; color: var(--mw-text-muted); }
+.loading p { margin: 0; line-height: 1.5; }
+.loading ion-spinner { color: var(--mw-primary); }
 .comments-title { margin: 26px 2px 10px; font-size: 1.15rem; }
-.comment, .empty, .reply { margin: 12px 0; border: 1px solid var(--mw-border); border-radius: var(--mw-radius); box-shadow: none; }
-.comment-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.body-text { margin: 6px 0 0; white-space: pre-wrap; line-height: 1.6; }
+.comment, .empty { margin: 12px 0; border: 1px solid var(--mw-border); border-radius: var(--mw-radius); box-shadow: none; }
+.comment-head { display: flex; align-items: center; gap: 10px; }
+.comment-head .avatar { width: 38px; height: 38px; margin: 0; display: grid; place-items: center; background: var(--mw-primary-soft); color: var(--mw-primary-strong); font-weight: 750; }
+.comment-head .who { display: grid; line-height: 1.15; }
+.body-text { margin: 6px 0 0; white-space: pre-wrap; line-height: 1.6; overflow-wrap: anywhere; }
 .modified { display: block; margin-top: 6px; font-size: 0.78rem; }
 .comment-actions { display: flex; gap: 4px; margin: 10px -8px -8px; }
 .comment-actions ion-button { --padding-start: 8px; --padding-end: 8px; margin: 0; min-height: 44px; }
-.comment form, .reply form { margin-top: 14px; }
-.comment ion-textarea, .reply ion-textarea { --border-radius: var(--mw-radius-sm); --background: var(--mw-surface); }
+.comment form { margin-top: 14px; }
+.comment ion-textarea { --border-radius: var(--mw-radius-sm); --background: var(--mw-surface); }
 .form-actions { display: flex; gap: 4px; margin-top: 10px; }
 .form-actions ion-button { min-height: 44px; }
-.reply form ion-button { margin-top: 16px; min-height: 46px; }
+.composer ion-toolbar { --background: var(--mw-surface); --border-color: var(--mw-border); padding: 6px 0 max(6px, env(safe-area-inset-bottom)); }
+.composer-form { display: flex; align-items: flex-end; gap: 8px; max-width: var(--mw-max-width); margin: 0 auto; padding: 0 12px; }
+.composer-input { flex: 1; --border-radius: 20px; --background: var(--mw-surface-muted); --padding-start: 14px; --padding-end: 14px; }
+.composer .send { margin: 0; min-width: 44px; min-height: 44px; --border-radius: 50%; }
 .empty ion-card-content { color: var(--mw-text-muted); text-align: center; }
 </style>

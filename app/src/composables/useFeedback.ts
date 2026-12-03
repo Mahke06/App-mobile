@@ -5,7 +5,17 @@ type Couleur = 'danger' | 'success' | 'medium' | 'dark';
 /** Retours courts (toast) et confirmations bloquantes (alert) au même endroit. */
 export function useFeedback() {
   async function toast(message: string, color: Couleur = 'medium') {
-    const element = await toastController.create({ message, duration: 2400, color, position: 'bottom' });
+    // Les erreurs restent 5 s ; les messages courts s'adaptent à leur longueur.
+    const duration = color === 'danger' ? 5000 : Math.min(5000, 2400 + message.length * 30);
+    // Au-dessus de la barre d'onglets quand elle existe, sinon en bas.
+    const ancre = document.querySelector<HTMLElement>('ion-tab-bar');
+    const element = await toastController.create({
+      message,
+      color,
+      duration,
+      position: 'bottom',
+      positionAnchor: ancre ?? undefined,
+    });
     await element.present();
   }
 
