@@ -66,3 +66,19 @@ test('chaque membre a un seul emplacement pour son cœur', async () => {
   await assertSucceeds(setDoc(doc(db, 'reactions/p1_alice'), coeur));
   await assertFails(setDoc(doc(db, 'reactions/doublon'), coeur));
 });
+test('le renommage propage l’auteur aux publications et commentaires existants', async () => {
+  const db = await post();
+  await setDoc(doc(db, 'comments/c1'), { user_id: 'alice', post_id: 'p1', content: 'Bonjour', auteur: 'Alice', ...dates() });
+
+  // Un pseudo différent du profil courant est refusé.
+  await assertFails(updateDoc(doc(db, 'posts/p1'), { auteur: 'Ancien' }));
+
+  // Après mise à jour du profil, la cascade est autorisée sur les deux collections.
+  await assertSucceeds(updateDoc(doc(db, 'users/alice'), { username: 'Alicia', updated_at: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(db, 'posts/p1'), { auteur: 'Alicia' }));
+  await assertSucceeds(updateDoc(doc(db, 'comments/c1'), { auteur: 'Alicia' }));
+
+  // Un tiers ne peut pas renommer l’auteur.
+  const bob = environment.authenticatedContext('bob').firestore();
+  await assertFails(updateDoc(doc(bob, 'posts/p1'), { auteur: 'Bob' }));
+});

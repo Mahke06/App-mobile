@@ -1,9 +1,11 @@
 import { readonly, shallowRef } from 'vue';
 import { Capacitor } from '@capacitor/core';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
-import { createUserWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged,
+import {
+  createUserWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged,
   signInWithCredential, signInWithEmailAndPassword, signInWithPopup, signOut,
-  updateProfile, type User } from 'firebase/auth';
+  updateProfile, type User,
+} from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db, configurationManquante } from './firebase';
 
@@ -15,6 +17,7 @@ export const sessionPrete = auth.authStateReady();
 function verifierConfiguration() {
   if (configurationManquante) throw new Error('Configuration Firebase manquante dans app/.env.local.');
 }
+
 export async function assurerProfil(user: User, username?: string) {
   const reference = doc(db, 'users', user.uid);
   if (!(await getDoc(reference)).exists()) {
@@ -24,17 +27,20 @@ export async function assurerProfil(user: User, username?: string) {
     });
   }
 }
+
 export async function connexion(email: string, password: string) {
   verifierConfiguration();
   const result = await signInWithEmailAndPassword(auth, email.trim(), password);
   return result.user;
 }
+
 export async function inscription(username: string, email: string, password: string) {
   verifierConfiguration();
   const result = await createUserWithEmailAndPassword(auth, email.trim(), password);
   await updateProfile(result.user, { displayName: username.trim() });
   return result.user;
 }
+
 export async function connexionGoogle() {
   verifierConfiguration();
   if (Capacitor.isNativePlatform()) {
@@ -43,14 +49,17 @@ export async function connexionGoogle() {
     if (!token) throw new Error('Google n’a pas retourné de jeton de connexion.');
     return (await signInWithCredential(auth, GoogleAuthProvider.credential(token, result.credential?.accessToken))).user;
   }
+
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   return (await signInWithPopup(auth, provider)).user;
 }
+
 export async function deconnexion() {
   if (Capacitor.isNativePlatform()) await FirebaseAuthentication.signOut();
   await signOut(auth);
 }
+
 export function messageErreur(error: unknown): string {
   const code = (error as { code?: string })?.code;
   const messages: Record<string, string> = {

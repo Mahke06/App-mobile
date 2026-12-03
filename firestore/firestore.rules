@@ -34,6 +34,11 @@ service cloud.firestore {
         && resource.data.get('supprime', false) == false
         && request.resource.data.get('supprime', false) is bool
         && text(request.resource.data.title, 255) && text(request.resource.data.content, 100000) && updated();
+      // Renommage en cascade : seul `auteur` change, et il doit correspondre au
+      // pseudo courant du profil.
+      allow update: if owner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['auteur'])
+        && request.resource.data.auteur == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username;
       // La suppression avec dépendances doit passer par un backend en cascade.
       allow delete: if false;
     }
@@ -50,6 +55,11 @@ service cloud.firestore {
       allow update: if owner()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['content', 'updated_at'])
         && text(request.resource.data.content, 100000) && updated();
+      // Renommage en cascade : seul `auteur` change, et il doit correspondre au
+      // pseudo courant du profil.
+      allow update: if owner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['auteur'])
+        && request.resource.data.auteur == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username;
       allow delete: if owner();
     }
     match /reactions/{id} {

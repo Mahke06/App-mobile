@@ -1,66 +1,79 @@
 <template>
-  <WallLayout>
-    <header class="identity">
+  <WallLayout title="Profil">
+    <ion-card class="identity">
       <div class="cover" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div class="identity-body">
+      <ion-card-content class="identity-body">
         <span class="monogram" aria-hidden="true">{{ initiales }}</span>
         <p>Mon profil</p>
         <h1>{{ name || user?.displayName || 'Mon espace' }}</h1>
+      </ion-card-content>
+    </ion-card>
+
+    <ion-segment :value="account ? 'compte' : 'posts'" @ionChange="changeSection">
+      <ion-segment-button value="posts"><ion-label>Publications</ion-label></ion-segment-button>
+      <ion-segment-button value="compte"><ion-label>Compte</ion-label></ion-segment-button>
+    </ion-segment>
+
+    <ion-card v-if="account" class="account">
+      <ion-card-content>
+        <h2>Informations du compte</h2>
+        <ion-note>Adresse e-mail</ion-note>
+        <p class="email">{{ user?.email }}</p>
+        <form @submit.prevent="save">
+          <ion-input v-model="draft" fill="outline" label="Nom d’utilisateur" label-placement="floating"
+            :maxlength="50" autocomplete="nickname" :disabled="!ready || busy"
+            helper-text="Ce nom remplace aussi l’ancien sur tes publications et commentaires." />
+          <ion-button expand="block" type="submit" :disabled="busy || !ready || !draft.trim() || draft.trim() === name">
+            {{ busy && ready ? 'Patiente…' : 'Enregistrer' }}
+          </ion-button>
+        </form>
+        <ion-button class="logout" expand="block" fill="outline" color="danger" :disabled="busy" @click="logout">
+          Se déconnecter
+        </ion-button>
+      </ion-card-content>
+    </ion-card>
+
+    <template v-else>
+      <div class="section-head">
+        <h2>Mes publications</h2>
+        <ion-button v-if="mine.length" size="small" router-link="/publier">＋ Publier</ion-button>
       </div>
-    </header>
 
-    <nav class="profile-nav" aria-label="Sections du profil">
-      <router-link to="/profil" :aria-current-value="!account ? 'page' : 'false'">
-        <ion-icon :icon="gridOutline" aria-hidden="true"/> Mes publications
-      </router-link>
-      <router-link to="/profil?section=compte" :aria-current-value="account ? 'page' : 'false'">
-        <ion-icon :icon="settingsOutline" aria-hidden="true"/> Mon compte
-      </router-link>
-    </nav>
-
-    <p v-if="error" role="alert">{{ error }}</p>
-    <section v-if="account" aria-label="Mon compte" class="account panel">
-      <h2>Informations du compte</h2>
-      <p class="email-label">Adresse e-mail</p><p class="email">{{ user?.email }}</p>
-      <form @submit.prevent="save">
-        <label for="pseudo">Nom d’utilisateur</label>
-        <input id="pseudo" v-model="draft" maxlength="50" autocomplete="nickname"
-          required :disabled="!ready || busy" aria-describedby="name-help" @input="notice = ''">
-        <small id="name-help">Ce nom apparaîtra sur tes prochaines publications.</small>
-        <button class="pill" :disabled="busy || !ready || !draft.trim() || draft.trim() === name">
-          {{ busy && ready ? 'Patiente…' : 'Enregistrer' }}
-        </button>
-        <p v-if="notice" role="status">{{ notice }}</p>
-      </form>
-      <div class="session"><button :disabled="busy" @click="logout">Se déconnecter</button></div>
-    </section>
-
-    <section v-else aria-labelledby="posts-title">
-      <div class="section-head"><h2 id="posts-title">Mes publications</h2>
-        <router-link v-if="mine.length" to="/publier">＋ Publier</router-link>
+      <div v-if="loadError" class="state" role="alert">
+        <ion-icon :icon="cloudOfflineOutline" aria-hidden="true" />
+        <p>{{ loadError }}</p>
+        <ion-button fill="outline" @click="retry"><ion-icon :icon="refreshOutline" slot="start" />Réessayer</ion-button>
       </div>
-      <p v-if="loadError" role="alert">{{ loadError }}</p>
-      <p v-else-if="!loaded" role="status">Chargement des publications…</p>
-      <div v-else-if="!mine.length" class="empty panel">
-        <ion-icon :icon="createOutline" aria-hidden="true"/>
+      <ion-card v-else-if="!loaded" class="skeleton" aria-hidden="true">
+        <ion-card-content>
+          <ion-skeleton-text :animated="true" style="width: 30%" />
+          <ion-skeleton-text :animated="true" style="height: 22px" />
+          <ion-skeleton-text :animated="true" style="width: 70%" />
+        </ion-card-content>
+      </ion-card>
+      <div v-else-if="!mine.length" class="state">
+        <ion-icon :icon="createOutline" aria-hidden="true" />
         <h3>Ta première publication</h3>
         <p>Elle apparaîtra ici une fois publiée.</p>
-        <router-link class="pill" to="/publier">Écrire une publication</router-link>
+        <ion-button router-link="/publier">Écrire une publication</ion-button>
       </div>
       <PostCard v-for="p in mine" :key="p.id" :post="p"
-        :hearts="hearts.filter(h => h.post_id === p.id)" :count="comments.filter(c => c.post_id === p.id).length"/>
-    </section>
+        :hearts="hearts.filter(h => h.post_id === p.id)" :count="comments.filter(c => c.post_id === p.id).length" />
+    </template>
   </WallLayout>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { IonIcon } from '@ionic/vue';
-import { createOutline, gridOutline, settingsOutline } from 'ionicons/icons';
+import { IonButton, IonCard, IonCardContent, IonIcon, IonInput, IonLabel, IonNote, IonSegment,
+  IonSegmentButton, IonSkeletonText } from '@ionic/vue';
+import { cloudOfflineOutline, createOutline, refreshOutline } from 'ionicons/icons';
 import WallLayout from '../components/WallLayout.vue';
 import PostCard from '../components/PostCard.vue';
-import { useAction, useWall } from '../composables/useWall';
+import { useAction } from '../composables/useAction';
+import { useFeedback } from '../composables/useFeedback';
+import { useWall } from '../composables/useWall';
 import { auth } from '../services/firebase';
 import { assurerProfil, deconnexion } from '../services/auth';
 import { monNom, changerNom } from '../services/moodwall';
@@ -68,20 +81,29 @@ import { monNom, changerNom } from '../services/moodwall';
 const user = auth.currentUser;
 const route = useRoute(), router = useRouter();
 const account = computed(() => route.query.section === 'compte');
-const { feed, hearts, comments, loaded, loadError } = useWall();
-const { run, busy, error } = useAction();
+const { feed, hearts, comments, loaded, loadError, retry } = useWall();
+const { run, busy } = useAction();
+const { toast, confirmer } = useFeedback();
 const mine = computed(() => feed.value.filter(post => post.user_id === user?.uid));
-const name = ref(''), draft = ref(''), notice = ref(''), ready = ref(false);
+const name = ref(''), draft = ref(''), ready = ref(false);
 const initiales = computed(() => (name.value || user?.displayName || 'M').trim()
   .split(/\s+/u).slice(0, 2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase('fr'));
 
-onMounted(() => run(async () => {
-  if (!user) return;
-  await assurerProfil(user);
-  name.value = await monNom();
-  draft.value = name.value;
-  ready.value = true;
-}));
+onMounted(() => {
+  void run(async () => {
+    if (!user) return;
+    await assurerProfil(user);
+    name.value = await monNom();
+    draft.value = name.value;
+    ready.value = true;
+  });
+});
+
+function changeSection(event: CustomEvent) {
+  const value = (event.detail as { value?: string }).value;
+  const target = value === 'compte' ? '/profil?section=compte' : '/profil';
+  if (route.fullPath !== target) void router.replace(target);
+}
 
 function save() {
   void run(async () => {
@@ -90,11 +112,12 @@ function save() {
     await changerNom(user.uid, value);
     name.value = value;
     draft.value = value;
-    notice.value = 'Ton nom a été enregistré.';
+    void toast('Nom mis à jour sur tes publications et commentaires.', 'success');
   });
 }
 
-function logout() {
+async function logout() {
+  if (!(await confirmer('Tu devras te reconnecter pour revenir sur Moodwall.', 'Se déconnecter ?', 'Se déconnecter'))) return;
   void run(async () => {
     await deconnexion();
     await router.replace('/login');
@@ -103,26 +126,30 @@ function logout() {
 </script>
 
 <style scoped>
-.identity { overflow:hidden; background:white; border:1px solid #dfdad4; border-radius:24px; }
-.cover { height:100px; background:#503689; position:relative; overflow:hidden; }
-.cover i { position:absolute; width:65%; height:230px; right:-6%; top:-147px; border:24px solid #c9affa; border-radius:50%; transform:rotate(-24deg); }
-.cover i:nth-child(2) { right:17%; top:-105px; border-color:#9375c7; }
-.cover i:nth-child(3) { right:-17%; top:-85px; border-color:#f6c98e; }
-.identity-body { position:relative; padding:36px 24px 22px; }
-.monogram { position:absolute; left:24px; top:-42px; width:68px; height:68px; border:4px solid white; border-radius:22px; background:#e8def6; color:#4a3075; display:grid; place-items:center; font-size:1.6rem; font-weight:750; }
-.identity-body p,.email-label { color:#63586d; font-size:.88rem; margin:0 0 4px; }
-.identity-body h1 { margin:0; line-height:1.1; }
-.profile-nav { display:flex; gap:4px; margin:18px 0 24px; border:1px solid #dcd5e4; background:#ede8f0; padding:4px; border-radius:16px; }
-.profile-nav a { flex:1; display:flex; align-items:center; justify-content:center; gap:7px; text-align:center; text-decoration:none; min-height:44px; padding:4px; font-size:.9rem; border-radius:12px; color:#574a65; }
-.profile-nav a[aria-current=page] { background:#fff; color:#452875; box-shadow:0 1px 4px #32214024; }
-.section-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-.section-head h2,.account h2 { margin:0; font-size:1.25rem; }
-.empty { text-align:center; padding:32px 18px; }
-.empty ion-icon { font-size:2rem; color:#634296; }
-.empty h3 { margin:12px 0 4px; }
-.empty p { margin:0 0 18px; }
-.email-label { margin-top:22px; }
-.email { margin:0; }
-.account small { display:block; margin-top:8px; color:#63586d; }
-.session { border-top:1px solid #e5dfe8; margin-top:24px; padding-top:12px; }
+.identity { margin: 0 0 16px; overflow: hidden; border: 1px solid var(--mw-border); border-radius: 24px; box-shadow: var(--mw-shadow); }
+.cover { position: relative; height: 96px; overflow: hidden; background: var(--mw-primary); }
+.cover i { position: absolute; top: -150px; right: -6%; width: 65%; height: 230px; border: 24px solid #c9affa; border-radius: 50%; transform: rotate(-24deg); }
+.cover i:nth-child(2) { top: -108px; right: 17%; border-color: #9375c7; }
+.cover i:nth-child(3) { top: -88px; right: -17%; border-color: #f6c98e; }
+.identity-body { position: relative; padding: 36px 20px 18px; }
+.monogram { position: absolute; top: -42px; left: 20px; display: grid; place-items: center; width: 68px; height: 68px; border: 4px solid var(--mw-surface); border-radius: 22px; background: var(--mw-primary-soft); color: var(--mw-primary-strong); font-size: 1.5rem; font-weight: 750; }
+.identity-body p { margin: 0 0 4px; color: var(--mw-text-muted); font-size: 0.88rem; }
+.identity-body h1 { margin: 0; line-height: 1.1; }
+ion-segment { --background: var(--mw-surface-muted); margin-bottom: 20px; padding: 4px; border-radius: 14px; }
+ion-segment-button { min-height: 44px; }
+.account h2 { margin: 0 0 12px; font-size: 1.2rem; }
+.email { margin: 2px 0 8px; font-weight: 600; }
+.account ion-input { margin-top: 18px; --border-radius: var(--mw-radius-sm); --background: var(--mw-surface); }
+.account form ion-button { margin-top: 18px; min-height: 46px; }
+.logout { margin-top: 28px; min-height: 46px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.section-head ion-button { min-height: 44px; }
+.section-head h2 { margin: 0; font-size: 1.25rem; }
+.state { padding: 40px 16px; text-align: center; color: var(--mw-text-muted); }
+.state ion-icon { font-size: 2.2rem; color: var(--mw-primary); }
+.state h3 { margin: 12px 0 4px; color: var(--mw-text); }
+.state p { margin: 0 0 16px; line-height: 1.5; }
+.state ion-button { min-height: 44px; }
+.skeleton { margin: 14px 0; border-radius: var(--mw-radius); box-shadow: none; }
+.skeleton ion-skeleton-text { margin: 8px 0; border-radius: 6px; }
 </style>

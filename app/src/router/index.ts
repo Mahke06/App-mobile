@@ -1,24 +1,36 @@
 import { createRouter, createWebHistory } from '@ionic/vue-router';
+import type { RouteRecordRaw } from 'vue-router';
 import { auth } from '../services/firebase';
 import { sessionPrete } from '../services/auth';
+
+const routes: RouteRecordRaw[] = [
+  { path: '/', redirect: '/accueil' },
+  { path: '/login', component: () => import('../views/AuthPage.vue'), props: { inscription: false } },
+  { path: '/register', component: () => import('../views/AuthPage.vue'), props: { inscription: true } },
+  {
+    path: '/',
+    component: () => import('../views/TabsPage.vue'),
+    children: [
+      { path: 'accueil', component: () => import('../views/HomePage.vue'), meta: { authentification: true } },
+      { path: 'publier', component: () => import('../views/EditorPage.vue'), props: true, meta: { authentification: true } },
+      { path: 'profil', component: () => import('../views/ProfilePage.vue'), props: true, meta: { authentification: true } },
+    ],
+  },
+  { path: '/publication/:id/modifier', component: () => import('../views/EditorPage.vue'), props: true, meta: { authentification: true } },
+  { path: '/publication/:id', component: () => import('../views/DiscussionPage.vue'), props: true, meta: { authentification: true } },
+  { path: '/:pathMatch(.*)*', redirect: '/' },
+];
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes: [
-    { path: '/', redirect: '/accueil' },
-    { path: '/login', component: () => import('../views/AuthPage.vue'), props: { inscription: false } },
-    { path: '/register', component: () => import('../views/AuthPage.vue'), props: { inscription: true } },
-    { path: '/accueil', component: () => import('../views/HomePage.vue'), meta: { authentification: true } },
-    { path: '/publier', component: () => import('../views/EditorPage.vue'), props: true, meta: { authentification: true } },
-    { path: '/publication/:id/modifier', component: () => import('../views/EditorPage.vue'), props: true, meta: { authentification: true } },
-    { path: '/publication/:id', component: () => import('../views/DiscussionPage.vue'), props: true, meta: { authentification: true } },
-    { path: '/profil', component: () => import('../views/ProfilePage.vue'), props: true, meta: { authentification: true } },
-    { path: '/:pathMatch(.*)*', redirect: '/' },
-  ],
+  routes,
 });
+
 router.beforeEach(async to => {
   await sessionPrete;
   if (to.meta.authentification && !auth.currentUser) return '/login';
   if ((to.path === '/login' || to.path === '/register') && auth.currentUser) return '/accueil';
   return true;
 });
+
 export default router;
