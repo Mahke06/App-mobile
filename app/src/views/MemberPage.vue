@@ -1,6 +1,6 @@
 <template>
   <WallLayout :refresh="refresh" title="Profil du membre" back="/accueil">
-    <section v-if="loaded" class="member-header"><MemberAvatar :name="name" large /><p class="eyebrow">DANS LA COMMUNAUTÉ</p><h1>{{ name }}</h1><p>{{ posts.length }} publication{{ posts.length > 1 ? 's' : '' }} sur Moodwall</p></section>
+    <section v-if="loaded" class="member-header"><MemberAvatar :src="publicProfile?.avatar || posts[0]?.avatar" :name="name" large /><p class="eyebrow">DANS LA COMMUNAUTÉ</p><h1>{{ name }}</h1><p v-if="publicProfile?.bio" class="member-bio">{{ publicProfile.bio }}</p><p>{{ posts.length }} publication{{ posts.length > 1 ? 's' : '' }} sur Moodwall</p></section>
     <WallState v-if="loadError" role="alert" :icon="cloudOfflineOutline" :message="loadError"><ion-button @click="retry">Réessayer</ion-button></WallState>
     <WallSkeleton v-else-if="!loaded || refreshing" />
     <WallState v-else-if="!posts.length" :icon="personOutline" title="Aucune publication disponible" message="Les publications de ce membre apparaîtront ici." />
@@ -16,15 +16,28 @@ import MemberAvatar from '../components/MemberAvatar.vue';
 import PostCard from '../components/PostCard.vue';
 import WallState from '../components/WallState.vue';
 import WallSkeleton from '../components/WallSkeleton.vue';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from '../services/firebase';
+import { utilisateurConnecte } from '../services/auth';
 import { useWall } from '../composables/useWall';
 const props = defineProps<{ id: string }>();
 const { feed, loaded, loadError, retry, refresh, refreshing, reactionsDuPost, nbCommentaires } = useWall();
 const posts = computed(() => feed.value.filter(post => post.user_id === props.id));
-const name = computed(() => posts.value[0]?.auteur || 'Membre');
+const publicProfile = ref<{ username?: string; avatar?: string; bio?: string }>();
+const name = computed(() => publicProfile.value?.username || posts.value[0]?.auteur || 'Membre');
+watch(() => [props.id, utilisateurConnecte.value?.uid] as const, ([id, uid], _, onCleanup) => {
+  publicProfile.value = undefined;
+  if (!uid) return;
+  const stop = onSnapshot(doc(db, 'publicProfiles', id), snapshot => {
+    publicProfile.value = snapshot.data();
+  }, () => { publicProfile.value = undefined; });
+  onCleanup(stop);
+}, { immediate: true });
 const limit = ref(12);
 watch(() => props.id, () => { limit.value = 12; });
 </script>
 <style scoped>
+.member-bio { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; line-height: 1.5; }
 .member-header { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 32px 20px; background: var(--mw-surface); border: 1px solid var(--mw-border); border-radius: 24px; margin: 8px 0 24px; }
 .member-header .eyebrow { margin-top: 20px; }
 .member-header h1 { margin: 8px 0; font-size: 1.8rem; overflow-wrap: anywhere; max-width: 100%; }

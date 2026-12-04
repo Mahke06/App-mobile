@@ -8,7 +8,7 @@
 
     <ion-card v-else-if="ready" class="editor">
       <ion-card-content>
-        <div class="editor-author"><MemberAvatar :name="author" /><div><b>{{ author }}</b><span>Visible par la communauté</span></div></div>
+        <div class="editor-author"><MemberAvatar :src="avatar" :name="author" /><div><b>{{ author }}</b><span>Visible par la communauté</span></div></div>
         <div class="editor-switch"><ion-button :fill="preview ? 'clear' : 'solid'" size="small" @click="preview = false">Écrire</ion-button><ion-button :fill="preview ? 'solid' : 'clear'" size="small" @click="preview = true">Aperçu</ion-button></div>
         <img v-if="cover" class="cover-preview" :src="cover" alt="Couverture du récit" />
         <div v-if="!preview" class="cover-picker">
@@ -19,12 +19,27 @@
           <ion-button v-if="cover" size="small" fill="clear" :disabled="busy || preparing" @click="cover = ''; coverError = ''">Retirer</ion-button>
         </div>
         <p v-if="coverError" class="inline-error" role="alert">{{ coverError }}</p>
-        <div v-if="preview" class="preview"><p class="eyebrow">APERÇU DE TA PUBLICATION</p><h2>{{ title.trim() || 'Le titre de ton histoire' }}</h2><p>{{ content.trim() || 'Ton message apparaîtra ici…' }}</p><StoryLabels :mood="mood" :tags="tags" /><ion-button expand="block" :disabled="busy || preparing || !!tagError || !title.trim() || !content.trim()" @click="save">{{ busy ? 'Enregistrement…' : id ? 'Enregistrer' : 'Publier' }}</ion-button></div>
+        <div v-if="preview" class="preview"><p class="eyebrow">APERÇU DE TA PUBLICATION</p><h2>{{ title.trim() || 'Le titre de ton histoire' }}</h2><TaggedPeople :people="taggedPeople" /><p>{{ content.trim() || 'Ton message apparaîtra ici…' }}</p><StoryLabels :mood="mood" :tags="tags" /><ion-button expand="block" :disabled="busy || preparing || !!tagError || !title.trim() || !content.trim()" @click="save">{{ busy ? 'Enregistrement…' : id ? 'Enregistrer' : 'Publier' }}</ion-button></div>
         <form v-else @submit.prevent="save">
           <ion-input v-model="title" fill="outline" label="Titre" label-placement="floating"
             required :maxlength="255" :counter="true" :disabled="busy" />
           <ion-textarea v-model="content" fill="outline" label="Message" label-placement="floating"
             :rows="8" auto-grow required :maxlength="5000" :counter="true" :disabled="busy" class="message" />
+          <fieldset class="people-picker" :disabled="busy">
+            <legend>Avec qui ?</legend>
+            <div class="selected-people">
+              <button v-for="person in taggedPeople" :key="person.user_id" type="button"
+                :aria-label="'Retirer ' + person.name" @click="taggedPeople = taggedPeople.filter(item => item.user_id !== person.user_id)">
+                {{ person.name }} ×
+              </button>
+            </div>
+            <input v-model="peopleQuery" type="search" placeholder="Chercher un membre" aria-label="Personnes à identifier"
+              :disabled="busy || taggedPeople.length >= 5" />
+            <div v-if="peopleQuery.trim()" class="people-options">
+              <button v-for="person in peopleOptions" :key="person.user_id" type="button" @click="tagPerson(person)">{{ person.name }}</button>
+              <p v-if="!peopleOptions.length">Aucun membre trouvé.</p>
+            </div>
+          </fieldset>
           <label class="mood-field">Humeur
             <select v-model="mood" :disabled="busy">
               <option value="">Sans humeur</option>
@@ -32,7 +47,7 @@
             </select>
           </label>
           <ion-input v-model="tagInput" fill="outline" label="Hashtags" label-placement="stacked"
-            placeholder="#weekend #amis" helper-text="Jusqu’à 5, séparés par un espace." :maxlength="200" :disabled="busy" />
+            placeholder="#weekend #amis" :maxlength="200" :disabled="busy" />
           <ion-button expand="block" type="submit" :disabled="busy || preparing || !!tagError || !title.trim() || !content.trim()">
             {{ busy ? 'Enregistrement…' : id ? 'Enregistrer' : 'Publier' }}
           </ion-button>
@@ -56,6 +71,9 @@ import { useRouter } from 'vue-router';
 import { IonButton, IonCard, IonCardContent, IonIcon, IonInput, IonTextarea, onIonViewWillEnter } from '@ionic/vue';
 import { alertCircleOutline, refreshOutline } from 'ionicons/icons';
 import WallLayout from '../components/WallLayout.vue';
+import TaggedPeople from '../components/TaggedPeople.vue';
+import { useWall } from '../composables/useWall';
+import type { Mention } from '../utils/mentions';
 import StoryLabels from '../components/StoryLabels.vue';
 import MemberAvatar from '../components/MemberAvatar.vue';
 import WallState from '../components/WallState.vue';
@@ -73,6 +91,17 @@ const router = useRouter();
 const { busy, error, run } = useAction();
 const { toast, confirmer } = useFeedback();
 const draft = useEditorDraft();
+const taggedPeople = id ? ref<Mention[]>([]) : draft.taggedPeople;
+const peopleQuery = ref('');
+const { members } = useWall();
+const peopleOptions = computed(() => members.value.filter(person =>
+  !taggedPeople.value.some(selected => selected.user_id === person.user_id)
+  && person.name.toLocaleLowerCase('fr').includes(peopleQuery.value.trim().toLocaleLowerCase('fr'))).slice(0, 5));
+function tagPerson(person: Mention) {
+  if (taggedPeople.value.length >= 5 || taggedPeople.value.some(item => item.user_id === person.user_id)) return;
+  taggedPeople.value = [...taggedPeople.value, person];
+  peopleQuery.value = '';
+}
 const moods = ['Joie', 'Calme', 'Fierté', 'Surprise', 'Tristesse', 'Stress', 'Colère'];
 const mood = id ? ref('') : draft.mood;
 const tagInput = id ? ref('') : draft.tagInput;
@@ -109,7 +138,7 @@ async function pickCover(event: Event) {
   } finally { preparing.value = false; }
 }
 const preview = ref(false);
-const { name: author } = useMemberName();
+const { name: author, avatar } = useMemberName();
 const titreModifie = ref(''), contenuModifie = ref('');
 // En création, le brouillon partagé survit aux changements d'onglet ;
 // en modification, on garde les valeurs locales rechargées depuis Firestore.
@@ -132,6 +161,7 @@ async function charger() {
   await run(async () => {
     const p = await lirePost(id);
     if (!p || p.supprime || p.user_id !== auth.currentUser?.uid) throw new Error('Cette publication ne peut pas être modifiée.');
+    taggedPeople.value = p.taggedPeople || [];
     mood.value = p.mood || '';
     tagInput.value = (p.hashtags || []).map(tag => '#' + tag).join(' ');
     cover.value = p.cover || '';
@@ -152,12 +182,12 @@ function save() {
   void run(async () => {
     const t = title.value.trim(), c = content.value.trim();
     if (!t || !c) throw new Error('Renseigne un titre et un message contenant du texte.');
-    const labels = { ...(mood.value && { mood: mood.value }), ...(tags.value.length ? { hashtags: tags.value } : {}) };
+    const labels = { ...(taggedPeople.value.length ? { taggedPeople: taggedPeople.value } : {}), ...(mood.value && { mood: mood.value }), ...(tags.value.length ? { hashtags: tags.value } : {}) };
     let target = id;
     if (target) await modifierPost(target, t, c, cover.value, labels);
     else target = (await creerPost(t, c, cover.value, labels)).id;
     // On ne vide le brouillon qu'après une publication réussie.
-    if (!id) { draft.titre.value = ''; draft.contenu.value = ''; draft.cover.value = ''; mood.value = ''; tagInput.value = ''; }
+    if (!id) { draft.titre.value = ''; draft.contenu.value = ''; draft.cover.value = ''; taggedPeople.value = []; mood.value = ''; tagInput.value = ''; }
     void toast(id ? 'Publication enregistrée.' : 'Publication publiée.', 'success');
     await router.replace('/publication/' + target);
   });
@@ -176,6 +206,12 @@ async function supprimer() {
 </script>
 
 <style scoped>
+.people-picker { margin: 16px 0; padding: 0; border: 0; }
+.people-picker legend { margin-bottom: 8px; font-size: .9rem; }
+.people-picker input { width: 100%; padding: 10px; color: var(--mw-text); background: var(--mw-surface); border: 1px solid var(--mw-border); border-radius: 10px; font: inherit; }
+.selected-people { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.selected-people button { padding: 8px; border-radius: 10px; color: var(--mw-primary-strong); background: var(--mw-primary-soft); }
+.people-options button { display: block; width: 100%; min-height: 44px; padding: 8px; text-align: left; background: var(--mw-surface); color: var(--mw-text); }
 .mood-field { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
 .mood-field select { padding: 8px; font: inherit; color: var(--mw-text); background: var(--mw-surface); border: 1px solid var(--mw-border); border-radius: 8px; }
 .cover-preview { display: block; width: 100%; max-height: 280px; object-fit: contain; margin-bottom: 8px; }

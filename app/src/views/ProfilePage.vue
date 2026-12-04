@@ -1,7 +1,7 @@
 <template>
   <WallLayout ref="pageLayout" :refresh="refresh" compose hide-header>
     <section class="identity" aria-labelledby="profile-name">
-      <MemberAvatar :name="name" />
+      <MemberAvatar :src="avatar" :name="name" />
       <div class="identity-body">
         <h1 id="profile-name">{{ name || 'Mon profil' }}</h1>
         <p v-if="loaded && !loadError" class="profile-stats">
@@ -52,9 +52,9 @@ import { monNom } from '../services/moodwall';
 const route = useRoute(), router = useRouter();
 const { pageLayout } = useTabEntrance();
 const { feed, loaded, loadError, retry, refresh, refreshing, reactionsDuPost, nbCommentaires } = useWall();
-const { bookmarks, bio } = useLocalAccount();
+const { bookmarks } = useLocalAccount();
 const { run } = useAction();
-const { name } = useMemberName();
+const { name, avatar, bio } = useMemberName();
 const limit = ref(12);
 const section = computed(() => route.query.section === 'favoris' ? 'favoris' : 'posts');
 const mine = computed(() => feed.value.filter(post => post.user_id === utilisateurConnecte.value?.uid));
@@ -70,6 +70,7 @@ onIonViewWillEnter(() => {
   });
 });
 function changeSection(event: CustomEvent) {
+  if (route.path !== '/profil') return;
   void router.replace(event.detail.value === 'favoris' ? '/profil?section=favoris' : '/profil');
 }
 </script>

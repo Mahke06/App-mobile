@@ -29,3 +29,18 @@ export async function prepareCover(file: File): Promise<string> {
     URL.revokeObjectURL(url);
   }
 }
+
+export async function prepareAvatar(file: File): Promise<string> {
+  const image = new Image();
+  image.src = await prepareCover(file);
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 160;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Impossible de préparer l’avatar.');
+  const side = Math.min(image.naturalWidth, image.naturalHeight);
+  ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, 160, 160);
+  const avatar = canvas.toDataURL('image/jpeg', .7);
+  if (avatar.length > 30000) throw new Error('Choisis une photo plus simple pour ton avatar.');
+  return avatar;
+}

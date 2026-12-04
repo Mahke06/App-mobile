@@ -6,7 +6,7 @@
         aria-label="Rechercher par titre, texte ou auteur" />
     </div>
     <router-link v-else to="/publier" class="compose-prompt">
-      <MemberAvatar :name="name" class="compose-avatar" />
+      <MemberAvatar :src="avatar" :name="name" class="compose-avatar" />
       <span>Partager un moment…</span>
     </router-link>
     <div class="feed-heading">
@@ -51,7 +51,7 @@ import { monNom } from '../services/moodwall';
 
 const { feed, loaded, loadError, retry, refreshing, refresh, reactionsDuPost, nbCommentaires } = useWall();
 const { toast } = useFeedback();
-const { name } = useMemberName();
+const { name, avatar } = useMemberName();
 const { pageLayout, animateEntrance } = useTabEntrance();
 watch(searchOpen, open => { if (open) void animateEntrance(); });
 const vFocus = { mounted(input: HTMLInputElement) { input.focus(); } };

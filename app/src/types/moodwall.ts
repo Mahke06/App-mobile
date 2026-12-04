@@ -1,5 +1,6 @@
 // Contrat TypeScript partagé entre les services et les écrans.
 // Équivalent de types/gargote.ts dans l'application de référence.
+import type { Mention } from '../utils/mentions';
 import type { Timestamp } from 'firebase/firestore';
 
 export interface Entree {
@@ -10,6 +11,9 @@ export interface Entree {
   cover?: string;
   title?: string;
   content?: string;
+  mentions?: Mention[];
+  taggedPeople?: Mention[];
+  avatar?: string;
   auteur?: string;
   post_id?: string;
   supprime?: boolean;

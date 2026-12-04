@@ -1,12 +1,13 @@
 <template>
   <ion-app>
-    <ion-router-outlet />
+    <ion-router-outlet :key="utilisateurConnecte?.uid || 'anonymous'" />
     <ImageViewer />
   </ion-app>
 </template>
 
 <script setup lang="ts">
 import { IonApp, IonRouterOutlet, useBackButton, useIonRouter } from '@ionic/vue';
+import { utilisateurConnecte } from './services/auth';
 import { useAppearance } from './composables/useAppearance';
 
 import ImageViewer from './components/ImageViewer.vue';

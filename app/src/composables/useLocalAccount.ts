@@ -1,4 +1,5 @@
 import { computed, ref, watch } from 'vue';
+import type { Mention } from '../utils/mentions';
 import { utilisateurConnecte } from '../services/auth';
 
 interface LocalAccount {
@@ -7,12 +8,13 @@ interface LocalAccount {
   content: string;
   mood: string;
   tagInput: string;
+  taggedPeople: Mention[];
   cover: string;
   bio: string;
   activityReadAt: number;
   readActivities: string[];
 }
-const empty = (): LocalAccount => ({ bookmarks: [], title: '', content: '', cover: '', mood: '', tagInput: '', bio: '', activityReadAt: 0, readActivities: [] });
+const empty = (): LocalAccount => ({ bookmarks: [], title: '', content: '', cover: '', mood: '', tagInput: '', taggedPeople: [], bio: '', activityReadAt: 0, readActivities: [] });
 const data = ref<LocalAccount>(empty());
 const persistent = ref(true);
 let accountKey = '';
@@ -31,6 +33,9 @@ watch(() => utilisateurConnecte.value?.uid, uid => {
           title: typeof stored.title === 'string' ? stored.title.slice(0, 255) : '',
           content: typeof stored.content === 'string' ? stored.content.slice(0, 5000) : '',
           mood: typeof stored.mood === 'string' ? stored.mood : '',
+          taggedPeople: Array.isArray(stored.taggedPeople) ? stored.taggedPeople.filter((person: unknown) =>
+            person && typeof person === 'object' && 'user_id' in person && typeof person.user_id === 'string'
+            && 'name' in person && typeof person.name === 'string').slice(0, 5) : [],
           tagInput: typeof stored.tagInput === 'string' ? stored.tagInput.slice(0, 200) : '',
           cover: typeof stored.cover === 'string' && stored.cover.startsWith('data:image/jpeg;base64,') && stored.cover.length <= 120000 ? stored.cover : '',
           bio: typeof stored.bio === 'string' ? stored.bio.slice(0, 160) : '',
@@ -63,6 +68,7 @@ export function useLocalAccount() {
     title: computed({ get: () => data.value.title, set: (value: string) => { data.value.title = value; } }),
     content: computed({ get: () => data.value.content, set: (value: string) => { data.value.content = value; } }),
     mood: computed({ get: () => data.value.mood, set: (value: string) => { data.value.mood = value; } }),
+    taggedPeople: computed({ get: () => data.value.taggedPeople, set: (value: Mention[]) => { data.value.taggedPeople = value; } }),
     tagInput: computed({ get: () => data.value.tagInput, set: (value: string) => { data.value.tagInput = value; } }),
     cover: computed({ get: () => data.value.cover, set: (value: string) => { data.value.cover = value; } }),
     bio: computed({ get: () => data.value.bio, set: (value: string) => { data.value.bio = value; } }),

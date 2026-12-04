@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, test } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
 let environment;
 before(async () => {
   environment = await initializeTestEnvironment({
@@ -96,4 +96,65 @@ test('humeur et hashtags facultatifs, validés et modifiables par l’auteur', a
   }
   const bob = environment.authenticatedContext('bob').firestore();
   await assertFails(updateDoc(doc(bob, 'posts/labels'), { mood: 'Stress', updated_at: serverTimestamp() }));
+});
+
+test('avatar du profil et copie sur les publications et commentaires', async () => {
+  const db = await post();
+  const avatar = 'data:image/jpeg;base64,/9j/2Q==';
+  await assertSucceeds(updateDoc(doc(db, 'users/alice'), { avatar, updated_at: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(db, 'posts/p1'), { avatar, auteur: 'Alice' }));
+  await assertSucceeds(setDoc(doc(db, 'comments/avatar'), {
+    user_id: 'alice', auteur: 'Alice', avatar, post_id: 'p1', content: 'Bonjour', ...dates(),
+  }));
+  await assertFails(updateDoc(doc(db, 'users/alice'), { avatar: 'https://example.org/avatar.jpg', updated_at: serverTimestamp() }));
+  await assertFails(updateDoc(doc(db, 'users/alice'), { avatar: 'data:image/jpeg;base64,' + 'A'.repeat(30000), updated_at: serverTimestamp() }));
+  await assertFails(updateDoc(doc(db, 'posts/p1'), { avatar: 'data:image/jpeg;base64,AAAA' }));
+  const bob = environment.authenticatedContext('bob').firestore();
+  await assertFails(updateDoc(doc(bob, 'users/alice'), { avatar, updated_at: serverTimestamp() }));
+  await assertFails(getDoc(doc(bob, 'users/alice')));
+});
+
+test('mentions de commentaires limitées et protégées', async () => {
+  const db = await post();
+  const ref = doc(db, 'comments/mention');
+  const mention = { user_id: 'alice', name: 'Alice' };
+  await assertSucceeds(setDoc(ref, { user_id: 'alice', post_id: 'p1', content: 'Bonjour @Alice', mentions: [mention], ...dates() }));
+  await assertFails(updateDoc(ref, { mentions: [{ user_id: 'absent', name: 'Absent' }], updated_at: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { mentions: Array(6).fill(mention), updated_at: serverTimestamp() }));
+  await assertSucceeds(updateDoc(ref, { content: 'Bonjour', mentions: [], updated_at: serverTimestamp() }));
+  const bob = environment.authenticatedContext('bob').firestore();
+  await assertFails(updateDoc(doc(bob, 'comments/mention'), { mentions: [mention], updated_at: serverTimestamp() }));
+});
+
+
+test('bio publique enregistrée avec le profil sans exposer l’e-mail', async () => {
+  const db = await profile();
+  const bio = 'Une petite bio';
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'users/alice'), { bio, updated_at: serverTimestamp() });
+  batch.set(doc(db, 'publicProfiles/alice'), { username: 'Alice', bio, updated_at: serverTimestamp() });
+  await assertSucceeds(batch.commit());
+  const bob = environment.authenticatedContext('bob').firestore();
+  await assertSucceeds(getDoc(doc(bob, 'publicProfiles/alice')));
+  await assertFails(getDoc(doc(bob, 'users/alice')));
+  await assertFails(updateDoc(doc(bob, 'publicProfiles/alice'), { bio: 'Autre', updated_at: serverTimestamp() }));
+  await assertFails(updateDoc(doc(db, 'users/alice'), { bio: 'a'.repeat(161), updated_at: serverTimestamp() }));
+  await assertFails(updateDoc(doc(db, 'publicProfiles/alice'), { email: 'alice@example.com', updated_at: serverTimestamp() }));
+  const remove = writeBatch(db);
+  remove.update(doc(db, 'users/alice'), { bio: '', updated_at: serverTimestamp() });
+  remove.set(doc(db, 'publicProfiles/alice'), { username: 'Alice', bio: '', updated_at: serverTimestamp() });
+  await assertSucceeds(remove.commit());
+});
+
+test('identification de personnes dans une publication', async () => {
+  const db = await post();
+  const ref = doc(db, 'posts/p1');
+  const person = { user_id: 'alice', name: 'Alice' };
+  await assertSucceeds(updateDoc(ref, { taggedPeople: [person], updated_at: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { taggedPeople: Array(6).fill(person), updated_at: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { taggedPeople: [{ user_id: 'absent', name: 'Absent' }], updated_at: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { taggedPeople: ['alice'], updated_at: serverTimestamp() }));
+  const bob = environment.authenticatedContext('bob').firestore();
+  await assertFails(updateDoc(doc(bob, 'posts/p1'), { taggedPeople: [], updated_at: serverTimestamp() }));
+  await assertSucceeds(updateDoc(ref, { taggedPeople: [], updated_at: serverTimestamp() }));
 });

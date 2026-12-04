@@ -7,20 +7,58 @@ service cloud.firestore {
     function dates() { return request.resource.data.created_at == request.time && request.resource.data.updated_at == request.time; }
     function updated() { return request.resource.data.created_at == resource.data.created_at && request.resource.data.updated_at == request.time; }
     function parentExists(id) { return id is string && exists(/databases/$(database)/documents/posts/$(id)) && get(/databases/$(database)/documents/posts/$(id)).data.get('supprime', false) == false; }
+    function validAvatar(data) {
+      return !('avatar' in data) || (text(data.avatar, 30000)
+        && data.avatar.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*'));
+    }
+    function authorAvatar() {
+      return request.resource.data.get('avatar', '') ==
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('avatar', '');
+    }
+    function validBio(data) {
+      return !('bio' in data) || (data.bio is string && data.bio.size() <= 160);
+    }
+    match /publicProfiles/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(['username', 'bio', 'updated_at'])
+        && request.resource.data.keys().hasOnly(['username', 'bio', 'avatar', 'updated_at'])
+        && validAvatar(request.resource.data) && validBio(request.resource.data)
+        && request.resource.data.username == getAfter(/databases/$(database)/documents/users/$(uid)).data.username
+        && request.resource.data.bio == getAfter(/databases/$(database)/documents/users/$(uid)).data.get('bio', '')
+        && request.resource.data.get('avatar', '') == getAfter(/databases/$(database)/documents/users/$(uid)).data.get('avatar', '')
+        && request.resource.data.updated_at == request.time;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
     match /users/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasAll(['username', 'email', 'created_at', 'updated_at'])
-        && request.resource.data.keys().hasOnly(['username', 'email', 'created_at', 'updated_at'])
+        && request.resource.data.keys().hasOnly(['username', 'email', 'created_at', 'updated_at', 'avatar', 'bio'])
+        && validAvatar(request.resource.data) && validBio(request.resource.data)
         && text(request.resource.data.username, 50)
         && request.resource.data.email == request.auth.token.email && dates();
       allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username', 'email', 'updated_at'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username', 'email', 'updated_at', 'avatar', 'bio'])
+        && validAvatar(request.resource.data) && validBio(request.resource.data)
         && text(request.resource.data.username, 50)
         && request.resource.data.email == request.auth.token.email && updated();
       allow delete: if false;
     }
+      function validMention(items, index) {
+        return index >= items.size() || (items[index] is map
+          && items[index].keys().hasAll(['user_id', 'name'])
+          && items[index].keys().hasOnly(['user_id', 'name'])
+          && text(items[index].user_id, 128) && text(items[index].name, 50)
+          && exists(/databases/$(database)/documents/users/$(items[index].user_id)));
+      }
     match /posts/{id} {
+      function validTaggedPeople() {
+        let items = request.resource.data.get('taggedPeople', []);
+        return items is list && items.size() <= 5
+          && validMention(items, 0) && validMention(items, 1) && validMention(items, 2)
+          && validMention(items, 3) && validMention(items, 4);
+      }
       function validTag(tags, index) {
         return index >= tags.size() || (tags[index] is string
           && tags[index].matches('[\\p{L}\\p{N}_]{1,24}'));
@@ -41,43 +79,56 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn()
         && request.resource.data.keys().hasAll(['user_id', 'title', 'content', 'created_at', 'updated_at'])
-        && request.resource.data.keys().hasOnly(['user_id', 'title', 'content', 'created_at', 'updated_at', 'auteur', 'cover', 'mood', 'hashtags'])
-        && validCover() && validLabels()
+        && request.resource.data.keys().hasOnly(['user_id', 'title', 'content', 'created_at', 'updated_at', 'auteur', 'cover', 'mood', 'hashtags', 'avatar', 'taggedPeople'])
+        && validAvatar(request.resource.data) && (!('avatar' in request.resource.data) || authorAvatar())
+        && validCover() && validLabels() && validTaggedPeople()
         && (!('auteur' in request.resource.data) || request.resource.data.auteur == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username)
         && request.resource.data.user_id == request.auth.uid
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && text(request.resource.data.title, 255) && text(request.resource.data.content, 100000) && dates();
       allow update: if owner()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'content', 'updated_at', 'supprime', 'cover', 'mood', 'hashtags'])
-        && validCover() && validLabels()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'content', 'updated_at', 'supprime', 'cover', 'mood', 'hashtags', 'taggedPeople'])
+        && validCover() && validLabels() && validTaggedPeople()
         && resource.data.get('supprime', false) == false
         && request.resource.data.get('supprime', false) is bool
         && text(request.resource.data.title, 255) && text(request.resource.data.content, 100000) && updated();
       // Renommage en cascade : seul `auteur` change, et il doit correspondre au
       // pseudo courant du profil.
       allow update: if owner()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['auteur'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['auteur', 'avatar'])
+        && validAvatar(request.resource.data)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['avatar']) || authorAvatar())
         && request.resource.data.auteur == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username;
       // La suppression avec dépendances doit passer par un backend en cascade.
       allow delete: if false;
     }
     match /comments/{id} {
+      function validMentions() {
+        let items = request.resource.data.get('mentions', []);
+        return items is list && items.size() <= 5
+          && validMention(items, 0) && validMention(items, 1) && validMention(items, 2)
+          && validMention(items, 3) && validMention(items, 4);
+      }
       allow read: if signedIn();
       allow create: if signedIn()
         && request.resource.data.keys().hasAll(['user_id', 'post_id', 'content', 'created_at', 'updated_at'])
-        && request.resource.data.keys().hasOnly(['user_id', 'post_id', 'content', 'created_at', 'updated_at', 'auteur'])
+        && request.resource.data.keys().hasOnly(['user_id', 'post_id', 'content', 'created_at', 'updated_at', 'auteur', 'avatar', 'mentions'])
+        && validMentions() && validAvatar(request.resource.data) && (!('avatar' in request.resource.data) || authorAvatar())
         && (!('auteur' in request.resource.data) || request.resource.data.auteur == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username)
         && request.resource.data.user_id == request.auth.uid
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && parentExists(request.resource.data.post_id)
         && text(request.resource.data.content, 100000) && dates();
       allow update: if owner()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['content', 'updated_at'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['content', 'updated_at', 'mentions'])
+        && validMentions()
         && text(request.resource.data.content, 100000) && updated();
       // Renommage en cascade : seul `auteur` change, et il doit correspondre au
       // pseudo courant du profil.
       allow update: if owner()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['auteur'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['auteur', 'avatar'])
+        && validAvatar(request.resource.data)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['avatar']) || authorAvatar())
         && request.resource.data.auteur == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username;
       allow delete: if owner();
     }

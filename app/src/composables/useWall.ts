@@ -142,6 +142,8 @@ export function useWall() {
   });
 
   return {
+    members: computed(() => [...new Map([...posts.value, ...comments.value]
+      .filter(entry => entry.auteur).map(entry => [entry.user_id, { user_id: entry.user_id, name: entry.auteur! }])).values()]),
     feed,
     loaded,
     loadError,

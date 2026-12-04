@@ -1,11 +1,13 @@
 <template>
-  <span class="member-avatar" :class="{ large }" :style="colors" aria-hidden="true">{{ letter }}</span>
+  <span class="member-avatar" :class="{ large }" :style="colors" aria-hidden="true"><img v-if="src && !failed" :src="src" alt="" @error="failed = true" /><template v-else>{{ letter }}</template></span>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 
-const props = defineProps<{ name?: string | null; large?: boolean }>();
+const props = defineProps<{ src?: string; name?: string | null; large?: boolean }>();
+const failed = ref(false);
+watch(() => props.src, () => { failed.value = false; });
 const normalizedName = computed(() => props.name?.trim() || 'Membre');
 const letter = computed(() => Array.from(normalizedName.value)[0].toLocaleUpperCase('fr'));
 const palette = [
@@ -37,6 +39,7 @@ const colors = computed(() => {
   font-weight: 750;
   line-height: 1;
 }
+.member-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .member-avatar.large {
   width: 68px;
   height: 68px;

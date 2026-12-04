@@ -4,8 +4,15 @@
       <h2>Profil</h2>
       <WallSkeleton v-if="!ready && busy" />
       <form v-else @submit.prevent="save">
+        <div class="avatar-picker">
+          <MemberAvatar :name="draft || name" :src="avatarDraft" large />
+          <input ref="avatarPicker" hidden type="file" accept="image/jpeg,image/png,image/webp" @change="pickAvatar" />
+          <ion-button type="button" fill="clear" :disabled="busy" @click="avatarPicker?.click()">Importer une photo</ion-button>
+          <ion-button v-if="avatarDraft" type="button" fill="clear" :disabled="busy" @click="avatarDraft = ''">Retirer</ion-button>
+        </div>
+        <p v-if="avatarError" class="inline-error" role="alert">{{ avatarError }}</p>
         <ion-input v-model="draft" fill="outline" label="Pseudonyme" label-placement="floating" :maxlength="50" autocomplete="nickname" :disabled="!ready || busy" required />
-        <ion-textarea v-model="bio" fill="outline" label="Bio privée" label-placement="floating" :maxlength="160" :counter="true" :rows="2" auto-grow helper-text="Visible uniquement sur cet appareil." />
+        <ion-textarea v-model="bio" fill="outline" label="Bio" label-placement="floating" :maxlength="160" :counter="true" :rows="2" auto-grow helper-text="Visible par les membres sur ton profil." />
         <p v-if="error" class="inline-error" role="alert">{{ error }}</p>
         <ion-button expand="block" type="submit" :disabled="busy || !ready || !draft.trim()">{{ busy ? 'Enregistrement…' : 'Enregistrer' }}</ion-button>
       </form>
@@ -54,6 +61,10 @@ import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { IonButton, IonSpinner, IonInputPasswordToggle, IonIcon, IonInput, IonTextarea, IonRadio, IonRadioGroup, onIonViewWillEnter, onIonViewWillLeave } from '@ionic/vue';
 import { helpCircleOutline, logOutOutline } from 'ionicons/icons';
+import MemberAvatar from '../components/MemberAvatar.vue';
+import { prepareAvatar } from '../utils/cover';
+import { auth, db } from '../services/firebase';
+import { doc, getDoc } from 'firebase/firestore';
 import WallSkeleton from '../components/WallSkeleton.vue';
 import WallLayout from '../components/WallLayout.vue';
 import { useAction } from '../composables/useAction';
@@ -62,11 +73,13 @@ import { useLocalAccount } from '../composables/useLocalAccount';
 import { useAppearance } from '../composables/useAppearance';
 import { useMemberName } from '../composables/useMemberName';
 import { enregistrerMotDePasse, assurerProfil, deconnexion, utilisateurConnecte } from '../services/auth';
-import { monNom, changerNom } from '../services/moodwall';
+import { monNom, enregistrerProfil } from '../services/moodwall';
 const router = useRouter();
 const { run, busy: profileBusy, error } = useAction();
 const { run: runPassword, busy: passwordBusy, error: passwordError } = useAction();
-const busy = computed(() => profileBusy.value || passwordBusy.value);
+const avatarPreparing = ref(false), avatarDraft = ref(''), avatarError = ref('');
+const avatarPicker = ref<HTMLInputElement>();
+const busy = computed(() => profileBusy.value || passwordBusy.value || avatarPreparing.value);
 const oldPassword = ref(''), newPassword = ref(''), passwordConfirmation = ref('');
 const hasPassword = computed(() => utilisateurConnecte.value?.providerData.some(provider => provider.providerId === 'password') ?? false);
 
@@ -93,6 +106,18 @@ const local = useLocalAccount();
 const { persistent } = local;
 const { theme } = useAppearance();
 const { name } = useMemberName();
+async function pickAvatar(event: Event) {
+  const input = event.target as HTMLInputElement, file = input.files?.[0];
+  input.value = '';
+  if (!file || busy.value) return;
+  const uid = auth.currentUser?.uid;
+  avatarPreparing.value = true; avatarError.value = '';
+  try {
+    const value = await prepareAvatar(file);
+    if (uid === auth.currentUser?.uid) avatarDraft.value = value;
+  } catch (e) { avatarError.value = e instanceof Error ? e.message : 'Photo illisible.'; }
+  finally { avatarPreparing.value = false; }
+}
 const draft = ref(''), bio = ref(''), ready = ref(false);
 async function load() {
   clearPasswords();
@@ -103,20 +128,24 @@ async function load() {
     if (!user) return;
     await assurerProfil(user);
     name.value = await monNom();
+    const profile = (await getDoc(doc(db, 'users', user.uid))).data();
+    avatarDraft.value = profile?.avatar || '';
+    bio.value = profile?.bio ?? local.bio.value;
     draft.value = name.value;
     ready.value = true;
   });
 }
 onIonViewWillEnter(load);
 function save() {
+  if (busy.value) return;
   void run(async () => {
     const user = utilisateurConnecte.value, value = draft.value.trim();
     if (!user || !value) return;
-    if (value !== name.value) await changerNom(user.uid, value);
+    await enregistrerProfil(user.uid, value, avatarDraft.value, bio.value.trim());
     name.value = value;
     draft.value = value;
-    local.bio.value = bio.value.trim();
-    void toast(persistent.value ? 'Profil enregistré.' : 'Profil enregistré. La note personnelle reste disponible pendant cette session.', 'success');
+    local.bio.value = '';
+    void toast('Profil enregistré.', 'success');
   });
 }
 async function logout() {
@@ -126,8 +155,10 @@ async function logout() {
 </script>
 
 <style scoped>
+.avatar-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .settings-section { padding: 14px 0; }
-.settings-section + .settings-section { border-top: 1px solid var(--mw-border); }
+.settings-section + .avatar-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.settings-section { border-top: 1px solid var(--mw-border); }
 .settings-section h2 { margin: 0 0 10px; font-size: 1rem; }
 form { display: grid; gap: 12px; }
 form ion-button { justify-self: start; margin: 0; }
