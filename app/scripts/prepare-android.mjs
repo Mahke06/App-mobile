@@ -23,5 +23,18 @@ manifest = manifest
   .replace(/android:icon="[^"]*"/, 'android:icon="@drawable/moodwall_icon"')
   .replace(/android:roundIcon="[^"]*"/, 'android:roundIcon="@drawable/moodwall_icon"');
 writeFileSync(manifestPath, manifest);
+// Le thème de lancement doit aussi utiliser Moodwall, indépendamment de l’icône.
+const stylesPath = 'android/app/src/main/res/values/styles.xml';
+const styles = readFileSync(stylesPath, 'utf8').replace(
+  /<style name="AppTheme.NoActionBarLaunch"[^>]*>[\s\S]*?<\/style>/,
+  `<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="android:background">@drawable/moodwall_splash</item>
+        <item name="android:windowBackground">@drawable/moodwall_splash</item>
+        <item name="windowSplashScreenBackground">#392269</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/moodwall_foreground</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>`
+);
+writeFileSync(stylesPath, styles);
 execFileSync(cap, ['cap', 'sync', 'android'], { stdio: 'inherit' });
 console.log('Android prêt. Pour Google : activer le fournisseur, ajouter le SHA-1 puis retélécharger google-services.json.');

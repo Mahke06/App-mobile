@@ -3,9 +3,8 @@
     <ion-content :fullscreen="true">
       <main class="auth-shell" data-page-content>
         <section class="auth-card" :aria-labelledby="`${formId}-title`">
-          <p class="brand"><img src="/favicon.svg" width="42" height="42" alt="" />Moodwall</p>
+          <p class="brand"><img src="/favicon.svg" width="36" height="36" alt="" />Moodwall</p>
           <h1 :id="`${formId}-title`">{{ inscription ? 'Créer un compte' : 'Connexion' }}</h1>
-          <p class="subtitle">{{ inscription ? 'Quelques mots suffisent pour commencer une histoire.' : 'Partage un moment. Retrouve ta communauté.' }}</p>
 
           <p v-if="error" class="inline-error" role="alert">{{ error }}</p>
           <form @submit.prevent="soumettre">
@@ -95,18 +94,33 @@ function google() {
 
 <style scoped>
 ion-content { --background: var(--mw-bg); }
-.auth-shell { min-height: 100%; display: grid; place-items: center; padding: max(30px, var(--ion-safe-area-top)) 20px max(30px, var(--ion-safe-area-bottom)); }
-.auth-card { width: 100%; max-width: 440px; padding: 32px 28px; background: var(--mw-surface); border: 1px solid var(--mw-border); border-radius: 28px; box-shadow: var(--mw-shadow); }
-.brand { display: flex; align-items: center; gap: 10px; margin: 0 0 26px; font-size: 2rem; font-weight: 800; letter-spacing: -0.06em; }
-h1 { margin: 0 0 8px; font-size: 1.6rem; font-weight: 700; }
-.subtitle, .switch { margin: 0; color: var(--mw-text-muted); line-height: 1.6; }
-form { margin-top: 24px; }
-ion-input { margin-top: 14px; --border-radius: var(--mw-radius-sm); --background: var(--mw-surface); }
-ion-button { margin-top: 20px; min-height: 46px; --border-radius: var(--mw-radius-sm); text-transform: none; letter-spacing: 0; }
-.separator { display: flex; align-items: center; gap: 16px; margin: 22px 0 0; color: var(--mw-text-muted); }
+.auth-shell {
+  min-height: 100%;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding: max(24px, var(--ion-safe-area-top)) 20px max(24px, var(--ion-safe-area-bottom));
+}
+.auth-card { width: 100%; max-width: 400px; padding: 12px 0; }
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 0 0 20px;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -.04em;
+}
+h1 { margin: 0 0 20px; font-size: 1.25rem; text-align: center; }
+form { display: grid; gap: 12px; }
+ion-input { --border-radius: var(--mw-radius-sm); --background: var(--mw-surface); }
+ion-button { margin: 0; min-height: 46px; --border-radius: var(--mw-radius-sm); }
+.separator { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--mw-text-muted); font-size: .85rem; }
 .separator::before, .separator::after { content: ''; height: 1px; flex: 1; background: var(--mw-border); }
-.switch { margin-top: 24px; text-align: center; font-size: 0.9rem; }
-a { color: var(--mw-primary); font-weight: 600; }
-.forgot { display: block; width: fit-content; margin: 12px 0 0 auto; padding: 10px 0; font-size: 0.85rem; text-decoration: none; }
-@media (max-width: 380px) { .auth-card { padding: 24px 18px; } .auth-shell { padding-inline: 12px; } }
+.switch { margin: 16px 0 0; text-align: center; font-size: .9rem; color: var(--mw-text-muted); line-height: 1.5; }
+a { color: var(--mw-primary); font-weight: 600; text-decoration: none; }
+.switch a { display: inline-block; padding: 12px 4px; }
+.forgot { justify-self: end; display: grid; align-items: center; min-height: 44px; font-size: .85rem; }
+@media (max-height: 620px) { .auth-shell { align-items: start; } }
 </style>

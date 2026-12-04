@@ -1,10 +1,11 @@
-import { readonly, shallowRef } from 'vue';
+import { readonly, shallowRef, triggerRef } from 'vue';
 import { Capacitor } from '@capacitor/core';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import {
   createUserWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged,
   signInWithCredential, signInWithEmailAndPassword, signInWithPopup, signOut,
-  updateProfile, sendPasswordResetEmail, type User,
+  updateProfile, sendPasswordResetEmail, EmailAuthProvider, linkWithCredential,
+  reauthenticateWithCredential, reauthenticateWithPopup, updatePassword, type User,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db, configurationManquante } from './firebase';
@@ -46,18 +47,54 @@ export async function inscription(username: string, email: string, password: str
   return result.user;
 }
 
+async function googleCredential() {
+  const result = await FirebaseAuthentication.signInWithGoogle();
+  const token = result.credential?.idToken;
+  if (!token) throw new Error('Google n’a pas retourné de jeton de connexion.');
+  return GoogleAuthProvider.credential(token, result.credential?.accessToken);
+}
+
+function googleProvider() {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  return provider;
+}
+
 export async function connexionGoogle() {
   verifierConfiguration();
   if (Capacitor.isNativePlatform()) {
-    const result = await FirebaseAuthentication.signInWithGoogle();
-    const token = result.credential?.idToken;
-    if (!token) throw new Error('Google n’a pas retourné de jeton de connexion.');
-    return (await signInWithCredential(auth, GoogleAuthProvider.credential(token, result.credential?.accessToken))).user;
+    return (await signInWithCredential(auth, await googleCredential())).user;
+  }
+  return (await signInWithPopup(auth, googleProvider())).user;
+}
+
+export async function enregistrerMotDePasse(ancien: string, nouveau: string, confirmation: string) {
+  verifierConfiguration();
+  const user = auth.currentUser;
+  if (!user?.email) throw new Error('Reconnecte-toi pour modifier ton mot de passe.');
+  if (nouveau.length < 6) throw new Error('Le nouveau mot de passe doit contenir au moins 6 caractères.');
+  if (nouveau !== confirmation) throw new Error('Les nouveaux mots de passe ne correspondent pas.');
+
+  const hasPassword = user.providerData.some(provider => provider.providerId === 'password');
+  if (hasPassword) {
+    if (!ancien) throw new Error('Renseigne ton mot de passe actuel.');
+    if (ancien === nouveau) throw new Error('Choisis un mot de passe différent de l’ancien.');
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, ancien));
+  } else {
+    if (!user.providerData.some(provider => provider.providerId === 'google.com')) {
+      throw new Error('Ce mode de connexion ne permet pas encore d’ajouter un mot de passe.');
+    }
+    if (Capacitor.isNativePlatform()) {
+      await reauthenticateWithCredential(user, await googleCredential());
+    } else {
+      await reauthenticateWithPopup(user, googleProvider());
+    }
   }
 
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
-  return (await signInWithPopup(auth, provider)).user;
+  if (auth.currentUser?.uid !== user.uid) throw new Error('Le compte a changé. Reconnecte-toi.');
+  if (hasPassword) await updatePassword(user, nouveau);
+  else await linkWithCredential(user, EmailAuthProvider.credential(user.email, nouveau));
+  triggerRef(utilisateur);
 }
 
 export async function deconnexion() {
@@ -69,6 +106,12 @@ export function messageErreur(error: unknown): string {
   const code = (error as { code?: string })?.code;
   const messages: Record<string, string> = {
     'auth/configuration-not-found': 'Firebase Authentication n’est pas configuré. Ouvre Authentication dans le projet s5-appli et active le mode de connexion.',
+    'auth/wrong-password': 'Le mot de passe actuel est incorrect.',
+    'auth/user-mismatch': 'Choisis le compte Google associé à ton profil Moodwall.',
+    'auth/requires-recent-login': 'Reconnecte-toi puis réessaie de modifier ton mot de passe.',
+    'auth/password-does-not-meet-requirements': 'Ce mot de passe ne respecte pas les exigences du compte.',
+    'auth/provider-already-linked': 'Un mot de passe est déjà associé à ce compte. Rouvre les paramètres.',
+    'SIGN_IN_CANCELED': 'La confirmation Google a été annulée.',
     'auth/invalid-credential': 'Adresse e-mail ou mot de passe incorrect.',
     'auth/email-already-in-use': 'Un compte utilise déjà cette adresse e-mail. Connecte-toi.',
     'auth/invalid-email': 'Adresse e-mail invalide.',
