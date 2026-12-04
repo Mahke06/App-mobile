@@ -54,15 +54,16 @@
     </template>
 
     <template #footer>
-      <ion-footer v-if="post" class="composer">
+      <ion-footer v-if="post && !loadError" class="composer ion-no-border">
         <ion-toolbar>
           <form class="composer-form" @submit.prevent="saveComment()">
-            <ion-textarea v-model="reply" class="composer-input" fill="solid" :rows="1" auto-grow
-              required :maxlength="100000" :disabled="enCours('reply')"
+            <textarea ref="replyInput" v-model="reply" class="composer-input" rows="1"
+              required maxlength="100000" :disabled="enCours('reply')"
               placeholder="Écris un commentaire…" aria-label="Ton commentaire" />
             <ion-button type="submit" class="send" :disabled="enCours('reply') || !reply.trim()"
               aria-label="Envoyer le commentaire">
-              <ion-icon :icon="paperPlaneOutline" />
+              <ion-spinner v-if="enCours('reply')" name="crescent" />
+              <ion-icon v-else slot="icon-only" :icon="paperPlaneOutline" aria-hidden="true" />
             </ion-button>
           </form>
         </ion-toolbar>
@@ -72,8 +73,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { IonButton, IonCard, IonCardContent, IonFooter, IonIcon, IonNote,
+import { computed, nextTick, ref, watch } from 'vue';
+import { IonButton, IonCard, IonCardContent, IonFooter, IonIcon, IonNote, IonSpinner,
   IonTextarea, IonToolbar, onIonViewWillEnter } from '@ionic/vue';
 import { chevronBackOutline, alertCircleOutline, cloudOfflineOutline, paperPlaneOutline, refreshOutline } from 'ionicons/icons';
 import WallLayout from '../components/WallLayout.vue';
@@ -96,6 +97,17 @@ const { toast, confirmer } = useFeedback();
 const post = computed(() => feed.value.find(p => p.id === id));
 const thread = computed(() => commentairesDuPost(id));
 const reply = ref(''), draft = ref(''), edit = ref('');
+
+const replyInput = ref<HTMLTextAreaElement>();
+async function resizeReply() {
+  await nextTick();
+  const input = replyInput.value;
+  if (!input) return;
+  input.style.height = 'auto';
+  input.style.height = Math.min(132, Math.max(44, input.scrollHeight)) + 'px';
+}
+watch(reply, resizeReply);
+watch(replyInput, resizeReply);
 
 const modifie = (c: Entree) => formatModification(c.created_at, c.updated_at);
 
@@ -148,9 +160,51 @@ async function supprimer(commentId: string) {
 .comment ion-textarea { --border-radius: var(--mw-radius-sm); --background: var(--mw-surface); }
 .form-actions { display: flex; gap: 4px; margin-top: 10px; }
 .form-actions ion-button { min-height: 44px; }
-.composer ion-toolbar { --background: var(--mw-surface); --border-color: var(--mw-border); padding: 6px 0 6px; }
-.composer-form { display: flex; align-items: flex-end; gap: 8px; max-width: var(--mw-max-width); margin: 0 auto; padding: 0 12px; }
-.composer-input { flex: 1; max-height: 160px; overflow-y: auto; --border-radius: 20px; --background: var(--mw-surface-muted); --padding-start: 14px; --padding-end: 14px; }
-.composer .send { margin: 0; min-width: 44px; min-height: 44px; --border-radius: 50%; }
+.composer { background: var(--mw-surface); border-top: 1px solid var(--mw-border); }
+.composer ion-toolbar {
+  --background: var(--mw-surface);
+  --border-width: 0;
+  --padding-top: 8px;
+  --padding-bottom: 8px;
+  --padding-start: 0;
+  --padding-end: 0;
+}
+.composer-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: var(--mw-max-width);
+  margin: 0 auto;
+  padding: 0 12px;
+}
+.composer-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 132px;
+  padding: 11px 14px;
+  border: 1px solid var(--mw-border);
+  border-radius: 20px;
+  background: var(--mw-surface-muted);
+  color: var(--mw-text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 20px;
+  resize: none;
+  overflow-y: auto;
+}
+.composer-input::placeholder { color: var(--mw-text-muted); opacity: 1; }
+.composer-input:focus { outline: 2px solid var(--mw-primary); outline-offset: -1px; }
+.composer .send {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  --padding-start: 0;
+  --padding-end: 0;
+  --border-radius: 50%;
+  --box-shadow: none;
+}
+.send ion-spinner { width: 20px; height: 20px; }
 .empty ion-card-content { color: var(--mw-text-muted); text-align: center; }
 </style>
