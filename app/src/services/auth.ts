@@ -4,7 +4,7 @@ import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import {
   createUserWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged,
   signInWithCredential, signInWithEmailAndPassword, signInWithPopup, signOut,
-  updateProfile, type User,
+  updateProfile, sendPasswordResetEmail, type User,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db, configurationManquante } from './firebase';
@@ -18,7 +18,7 @@ function verifierConfiguration() {
   if (configurationManquante) throw new Error('Configuration Firebase manquante dans app/.env.local.');
 }
 
-export async function assurerProfil(user: User, username?: string) {
+export async function assurerProfil(user: Pick<User, 'uid' | 'displayName' | 'email'>, username?: string) {
   const reference = doc(db, 'users', user.uid);
   if (!(await getDoc(reference)).exists()) {
     await setDoc(reference, {
@@ -32,6 +32,11 @@ export async function connexion(email: string, password: string) {
   verifierConfiguration();
   const result = await signInWithEmailAndPassword(auth, email.trim(), password);
   return result.user;
+}
+
+export async function reinitialiserMotDePasse(email: string) {
+  verifierConfiguration();
+  await sendPasswordResetEmail(auth, email.trim());
 }
 
 export async function inscription(username: string, email: string, password: string) {

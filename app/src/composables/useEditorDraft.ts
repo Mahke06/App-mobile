@@ -1,10 +1,6 @@
-import { ref } from 'vue';
-
-// Brouillon de l'onglet « Écrire » : il survit au démontage de la page lors
-// d'un changement d'onglet. Il n'est vidé qu'après une publication réussie.
-const titre = ref('');
-const contenu = ref('');
+import { useLocalAccount } from './useLocalAccount';
 
 export function useEditorDraft() {
-  return { titre, contenu };
+  const { title, content, persistent } = useLocalAccount();
+  return { titre: title, contenu: content, persistent };
 }

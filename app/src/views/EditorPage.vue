@@ -1,5 +1,6 @@
 <template>
   <WallLayout :title="id ? 'Modifier' : 'Écrire'" :back="id ? '/publication/' + id : undefined">
+    <section class="page-intro"><p class="eyebrow">{{ id ? 'PEAUFINER TES MOTS' : 'UN MOMENT À PARTAGER' }}</p><h1>{{ id ? 'Chaque mot compte.' : 'Fais une place à ton histoire.' }}</h1></section>
     <WallState v-if="error && !ready" role="alert" tone="danger" :icon="alertCircleOutline"
       title="Chargement impossible" :message="error">
       <ion-button fill="outline" @click="charger"><ion-icon :icon="refreshOutline" slot="start" />Réessayer</ion-button>
@@ -7,15 +8,19 @@
 
     <ion-card v-else-if="ready" class="editor">
       <ion-card-content>
-        <form @submit.prevent="save">
+        <div class="editor-author"><MemberAvatar :name="author" /><div><b>{{ author }}</b><span>Visible par la communauté</span></div></div>
+        <div class="editor-switch"><ion-button :fill="preview ? 'clear' : 'solid'" size="small" @click="preview = false">Écrire</ion-button><ion-button :fill="preview ? 'solid' : 'clear'" size="small" @click="preview = true">Aperçu</ion-button></div>
+        <div v-if="preview" class="preview"><p class="eyebrow">APERÇU DE TA PUBLICATION</p><h2>{{ title.trim() || 'Le titre de ton histoire' }}</h2><p>{{ content.trim() || 'Ton message apparaîtra ici…' }}</p><ion-button expand="block" :disabled="busy || !title.trim() || !content.trim()" @click="save">{{ busy ? 'Enregistrement…' : id ? 'Enregistrer' : 'Publier' }}</ion-button></div>
+        <form v-else @submit.prevent="save">
           <ion-input v-model="title" fill="outline" label="Titre" label-placement="floating"
             required :maxlength="255" :counter="true" :disabled="busy" />
           <ion-textarea v-model="content" fill="outline" label="Message" label-placement="floating"
             :rows="8" auto-grow required :maxlength="5000" :counter="true" :disabled="busy" class="message" />
-          <ion-button expand="block" type="submit" :disabled="busy">
+          <ion-button expand="block" type="submit" :disabled="busy || !title.trim() || !content.trim()">
             {{ busy ? 'Enregistrement…' : id ? 'Enregistrer' : 'Publier' }}
           </ion-button>
         </form>
+        <p v-if="error" class="inline-error" role="alert">{{ error }}</p>
       </ion-card-content>
     </ion-card>
 
@@ -33,19 +38,24 @@ import { useRouter } from 'vue-router';
 import { IonButton, IonCard, IonCardContent, IonIcon, IonInput, IonTextarea, onIonViewWillEnter } from '@ionic/vue';
 import { alertCircleOutline, refreshOutline } from 'ionicons/icons';
 import WallLayout from '../components/WallLayout.vue';
+import MemberAvatar from '../components/MemberAvatar.vue';
 import WallState from '../components/WallState.vue';
 import WallSkeleton from '../components/WallSkeleton.vue';
 import { useAction } from '../composables/useAction';
 import { useEditorDraft } from '../composables/useEditorDraft';
+import { useMemberName } from '../composables/useMemberName';
 import { useFeedback } from '../composables/useFeedback';
 import { auth } from '../services/firebase';
-import { lirePost, creerPost, modifierPost, retirerPost } from '../services/moodwall';
+import { lirePost, creerPost, modifierPost, retirerPost, monNom } from '../services/moodwall';
 
 const { id } = defineProps<{ id?: string }>();
 const router = useRouter();
 const { busy, error, run } = useAction();
 const { toast, confirmer } = useFeedback();
 const draft = useEditorDraft();
+const { persistent } = draft;
+const preview = ref(false);
+const { name: author } = useMemberName();
 const titreModifie = ref(''), contenuModifie = ref('');
 // En création, le brouillon partagé survit aux changements d'onglet ;
 // en modification, on garde les valeurs locales rechargées depuis Firestore.
@@ -75,6 +85,8 @@ function charger() {
 }
 
 onIonViewWillEnter(() => {
+  preview.value = false;
+  void monNom().then(name => { author.value = name; }).catch(() => { /* Le formulaire reste disponible. */ });
   if (id) charger();
 });
 
@@ -110,4 +122,11 @@ async function supprimer() {
 .editor .message { margin-top: 22px; --border-radius: var(--mw-radius-sm); --background: var(--mw-surface); }
 .editor form ion-button { margin-top: 24px; min-height: 46px; }
 .delete { margin-top: 24px; min-height: 44px; }
+.editor-author { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.editor-author > div { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.editor-author span { color: var(--mw-text-muted); font-size: 0.8rem; }
+.editor-switch { display: flex; gap: 4px; margin: 0 0 24px; padding-bottom: 16px; border-bottom: 1px solid var(--mw-border); }
+.preview h2 { font-size: 1.4rem; line-height: 1.4; overflow-wrap: anywhere; }
+.preview > p:not(.eyebrow) { white-space: pre-wrap; line-height: 1.8; overflow-wrap: anywhere; }
+.draft-note { color: var(--mw-text-muted); font-size: 0.8rem; margin: 20px 0 0; line-height: 1.6; }
 </style>

@@ -3,6 +3,10 @@
   "appName": "Moodwall",
   "webDir": "dist",
   "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
+    },
     "FirebaseAuthentication": {
       "skipNativeAuth": true,
       "providers": [

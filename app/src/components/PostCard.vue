@@ -1,31 +1,36 @@
 <template>
-  <ion-card class="post" :class="{ cliquable: !detail }" @click="ouvrir">
+  <ion-card class="post">
     <ion-card-header>
       <div class="byline">
-        <ion-avatar class="avatar" aria-hidden="true">{{ initiale }}</ion-avatar>
+        <router-link :to="authorUrl" class="author-avatar" :aria-label="`Profil de ${post.auteur || 'ce membre'}`"><MemberAvatar :name="post.auteur" /></router-link>
         <div class="who">
-          <b>{{ post.auteur || 'Membre' }}</b>
+          <router-link :to="authorUrl">{{ post.auteur || 'Membre' }}</router-link>
           <ion-note :title="formatDateTime(post.created_at)">{{ formatRelative(post.created_at) }}</ion-note>
         </div>
-        <ion-button v-if="modifiable" fill="clear" size="small" :router-link="url + '/modifier'"
-          @click.stop>Modifier</ion-button>
+        <ion-button fill="clear" class="more" @click="openMenu" aria-label="Options de la publication">
+          <ion-icon slot="icon-only" :icon="ellipsisHorizontal" />
+        </ion-button>
       </div>
       <ion-card-title>
-        <router-link v-if="!detail" :to="url" @click.stop>{{ post.title }}</router-link>
+        <router-link v-if="!detail" :to="url">{{ post.title }}</router-link>
         <span v-else>{{ post.title }}</span>
       </ion-card-title>
     </ion-card-header>
     <ion-card-content>
       <p :class="['body-text', { excerpt: !detail }]">{{ post.content }}</p>
+      <router-link v-if="!detail" class="read-more" :to="url">Lire la publication <span aria-hidden="true">→</span></router-link>
       <ion-note v-if="modifie" class="modified" :title="formatDateTime(post.updated_at)">{{ modifie }}</ion-note>
-      <div class="actions" @click.stop>
+      <div class="actions">
         <ion-button fill="clear" size="small" :color="mine ? 'danger' : 'medium'" :aria-pressed="!!mine"
           :aria-label="`J’aime — ${hearts.length} réaction${hearts.length > 1 ? 's' : ''}`" :disabled="busy" @click="toggle">
           <ion-icon :icon="mine ? heartIcon : heartOutline" slot="start" />{{ hearts.length }}
         </ion-button>
-        <ion-button fill="clear" size="small" :router-link="url"
-          :aria-label="`${count} commentaire${count > 1 ? 's' : ''}`">
+        <ion-button fill="clear" size="small" :router-link="url" :aria-label="`${count} commentaire${count > 1 ? 's' : ''}`">
           <ion-icon :icon="chatbubbleOutline" slot="start" />{{ count }}
+        </ion-button>
+        <ion-button class="bookmark" fill="clear" size="small" :color="saved ? 'primary' : 'medium'" :aria-pressed="saved"
+          :aria-label="saved ? 'Retirer des favoris' : 'Enregistrer dans les favoris'" @click="saveBookmark">
+          <ion-icon slot="icon-only" :icon="saved ? bookmark : bookmarkOutline" />
         </ion-button>
       </div>
     </ion-card-content>
@@ -35,48 +40,78 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonAvatar, IonButton, IonIcon, IonNote } from '@ionic/vue';
-import { chatbubbleOutline, heart as heartIcon, heartOutline } from 'ionicons/icons';
+import { actionSheetController, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonButton, IonIcon, IonNote } from '@ionic/vue';
+import { bookmark, bookmarkOutline, chatbubbleOutline, ellipsisHorizontal, heart as heartIcon, heartOutline } from 'ionicons/icons';
+import MemberAvatar from './MemberAvatar.vue';
 import { auth } from '../services/firebase';
-import { creerReaction, retirer } from '../services/moodwall';
+import { creerReaction, retirer, retirerPost } from '../services/moodwall';
 import type { Entree } from '../types/moodwall';
 import { useAction } from '../composables/useAction';
+import { useLocalAccount } from '../composables/useLocalAccount';
+import { useFeedback } from '../composables/useFeedback';
 import { formatDateTime, formatModification, formatRelative } from '../utils/format';
 
 const props = defineProps<{ post: Entree; hearts: Entree[]; count: number; detail?: boolean }>();
 const router = useRouter();
 const { busy, run } = useAction();
-
+const { toast, confirmer } = useFeedback();
+const { bookmarks, toggleBookmark, persistent } = useLocalAccount();
 const url = computed(() => '/publication/' + props.post.id);
+const authorUrl = computed(() => props.post.user_id === auth.currentUser?.uid ? '/profil' : '/membre/' + props.post.user_id);
 const mine = computed(() => props.hearts.find(h => h.user_id === auth.currentUser?.uid));
+const saved = computed(() => bookmarks.value.includes(props.post.id));
 const modifiable = computed(() => props.post.user_id === auth.currentUser?.uid);
-const initiale = computed(() => (props.post.auteur || 'M').trim().charAt(0).toLocaleUpperCase('fr'));
 const modifie = computed(() => formatModification(props.post.created_at, props.post.updated_at));
-
-function ouvrir() {
-  if (props.detail) return;
-  void router.push(url.value);
-}
 
 function toggle() {
   const actuelle = mine.value;
-  void run(() => (actuelle ? retirer('reactions', actuelle.id) : creerReaction(props.post.id)));
+  void run(() => actuelle ? retirer('reactions', actuelle.id) : creerReaction(props.post.id));
+}
+function saveBookmark() {
+  toggleBookmark(props.post.id);
+  void toast(persistent.value ? (saved.value ? 'Ajouté aux favoris sur cet appareil.' : 'Retiré des favoris.') : 'Favoris gardés pour cette session : stockage local indisponible.');
+}
+async function remove() {
+  if (!(await confirmer('Cette publication sera supprimée pour tous les membres.', 'Supprimer la publication ?'))) return;
+  const ok = await run(async () => {
+    await retirerPost(props.post.id);
+    if (props.detail) await router.replace('/accueil');
+  });
+  if (ok) void toast('Publication supprimée.', 'success');
+}
+async function openMenu() {
+  const sheet = await actionSheetController.create({
+    header: 'Cette publication',
+    buttons: [
+      { text: saved.value ? 'Retirer des favoris' : 'Enregistrer dans les favoris', handler: () => { saveBookmark(); } },
+      ...(modifiable.value ? [
+        { text: 'Modifier', handler: () => { void router.push(url.value + '/modifier'); } },
+        { text: 'Supprimer', role: 'destructive', handler: () => { void remove(); } },
+      ] : []),
+      { text: 'Annuler', role: 'cancel' },
+    ],
+  });
+  await sheet.present();
 }
 </script>
 
 <style scoped>
-.post { margin: 14px 0; border: 1px solid var(--mw-border); border-radius: var(--mw-radius); box-shadow: var(--mw-shadow); }
-.post.cliquable { cursor: pointer; }
+.post { margin: 16px 0; border: 1px solid var(--mw-border); border-radius: var(--mw-radius); box-shadow: var(--mw-shadow); }
+ion-card-header { padding: 20px 20px 10px; }
+ion-card-content { padding: 0 20px 14px; }
 .byline { display: flex; align-items: center; gap: 10px; }
-.avatar { width: 38px; height: 38px; margin: 0; display: grid; place-items: center; background: var(--mw-primary-soft); color: var(--mw-primary-strong); font-weight: 750; }
-.who { display: grid; line-height: 1.15; margin-right: auto; }
-.who b { font-size: 0.95rem; }
-.byline ion-button { min-height: 44px; }
-ion-card-title { margin-top: 12px; font-size: 1.35rem; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.author-avatar { text-decoration: none; flex-shrink: 0; border-radius: 50%; }
+.who { display: grid; gap: 4px; min-width: 0; margin-right: auto; line-height: 1.3; }
+.who a { color: var(--mw-text); text-decoration: none; font-size: 0.95rem; font-weight: 650; overflow-wrap: anywhere; }
+.who ion-note { font-size: 0.75rem; }
+.more { margin: -4px -8px -4px 0; flex-shrink: 0; color: var(--mw-text-muted); }
+ion-card-title { margin-top: 18px; font-size: 1.25rem; font-weight: 750; line-height: 1.35; letter-spacing: -0.035em; overflow-wrap: anywhere; }
 ion-card-title a { color: inherit; text-decoration: none; }
-.body-text { margin: 0; white-space: pre-wrap; line-height: 1.6; overflow-wrap: anywhere; }
+.body-text { margin: 0; white-space: pre-wrap; line-height: 1.75; overflow-wrap: anywhere; color: var(--mw-text-muted); font-size: 0.95rem; }
 .excerpt { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.modified { display: block; margin-top: 8px; font-size: 0.78rem; }
-.actions { display: flex; gap: 4px; margin: 12px -8px -8px; border-top: 1px solid var(--mw-border); padding-top: 6px; }
-.actions ion-button { --padding-start: 8px; --padding-end: 8px; margin: 0; min-height: 44px; }
+.read-more { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--mw-primary); text-decoration: none; font-size: 0.85rem; font-weight: 650; }
+.modified { display: block; margin: 8px 0; font-size: 0.75rem; }
+.actions { display: flex; align-items: center; gap: 8px; margin: 12px 0 -4px; border-top: 1px solid var(--mw-border); padding-top: 8px; }
+.actions ion-button { --padding-start: 10px; --padding-end: 10px; margin: 0; }
+.actions .bookmark { margin-left: auto; }
 </style>

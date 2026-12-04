@@ -5,6 +5,24 @@ modifier ou retirer ses messages, commenter et ajouter ou retirer son cœur.
 Le profil permet de changer son pseudonyme, voir ses publications et se déconnecter.
 Le pseudonyme affiché sur une publication correspond au moment de sa rédaction.
 
+## Interface et données locales
+
+L’interface propose un fil avec recherche par titre, texte et auteur, des avatars
+à initiale, des favoris, un aperçu de rédaction, les profils des membres, une
+page d’activité, des paramètres et une aide. La connexion propose aussi la
+réinitialisation du mot de passe via Firebase Authentication.
+
+Les favoris, le brouillon, la note personnelle du profil et le suivi de lecture
+de l’activité sont enregistrés localement et séparés par compte. Ils ne sont pas
+synchronisés entre appareils. Le thème clair, sombre ou système est une préférence
+de l’appareil. Si le stockage local est indisponible, les données restent en mémoire
+pendant la session. La note personnelle n’est pas un champ public du profil.
+
+L’activité est calculée à partir des commentaires et réactions existants, sans
+notifications push. « Voir plus » limite le nombre de cartes affichées ; les
+abonnements Firestore continuent de charger les collections existantes. Aucun
+changement de schéma, de règles ou d’index Firestore n’est nécessaire.
+
 ## Déployer sur Firebase Hosting
 
 1. Dans la console du projet `s5-appli`, créer la base Firestore par défaut et activer les fournisseurs de connexion indiqués ci-dessous.

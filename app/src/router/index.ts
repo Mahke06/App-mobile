@@ -6,6 +6,7 @@ import { sessionPrete } from '../services/auth';
 const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/accueil' },
   { path: '/login', component: () => import('../views/AuthPage.vue'), props: { inscription: false } },
+  { path: '/mot-de-passe-oublie', component: () => import('../views/ResetPasswordPage.vue') },
   { path: '/register', component: () => import('../views/AuthPage.vue'), props: { inscription: true } },
   {
     path: '/',
@@ -13,9 +14,13 @@ const routes: RouteRecordRaw[] = [
     children: [
       { path: 'accueil', component: () => import('../views/HomePage.vue'), meta: { authentification: true } },
       { path: 'publier', component: () => import('../views/EditorPage.vue'), props: true, meta: { authentification: true } },
+      { path: 'activite', component: () => import('../views/ActivityPage.vue'), meta: { authentification: true } },
       { path: 'profil', component: () => import('../views/ProfilePage.vue'), props: true, meta: { authentification: true } },
     ],
   },
+  { path: '/parametres', component: () => import('../views/SettingsPage.vue'), meta: { authentification: true } },
+  { path: '/aide', component: () => import('../views/HelpPage.vue'), meta: { authentification: true } },
+  { path: '/membre/:id', component: () => import('../views/MemberPage.vue'), props: true, meta: { authentification: true } },
   { path: '/publication/:id/modifier', component: () => import('../views/EditorPage.vue'), props: true, meta: { authentification: true } },
   { path: '/publication/:id', component: () => import('../views/DiscussionPage.vue'), props: true, meta: { authentification: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' },

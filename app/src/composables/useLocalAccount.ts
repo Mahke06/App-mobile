@@ -1,0 +1,70 @@
+import { computed, ref, watch } from 'vue';
+import { utilisateurConnecte } from '../services/auth';
+
+interface LocalAccount {
+  bookmarks: string[];
+  title: string;
+  content: string;
+  bio: string;
+  activityReadAt: number;
+  readActivities: string[];
+}
+const empty = (): LocalAccount => ({ bookmarks: [], title: '', content: '', bio: '', activityReadAt: 0, readActivities: [] });
+const data = ref<LocalAccount>(empty());
+const persistent = ref(true);
+let accountKey = '';
+
+// Les données locales sont séparées par compte, y compris sur un appareil partagé.
+watch(() => utilisateurConnecte.value?.uid, uid => {
+  accountKey = '';
+  let next = empty();
+  persistent.value = true;
+  if (uid) {
+    try {
+      const stored = JSON.parse(localStorage.getItem(`moodwall:account:${uid}`) || 'null');
+      if (stored && typeof stored === 'object') {
+        next = {
+          bookmarks: Array.isArray(stored.bookmarks) ? stored.bookmarks.filter((id: unknown) => typeof id === 'string') : [],
+          title: typeof stored.title === 'string' ? stored.title.slice(0, 255) : '',
+          content: typeof stored.content === 'string' ? stored.content.slice(0, 5000) : '',
+          bio: typeof stored.bio === 'string' ? stored.bio.slice(0, 160) : '',
+          readActivities: Array.isArray(stored.readActivities) ? stored.readActivities.filter((id: unknown) => typeof id === 'string') : [],
+          activityReadAt: Number.isFinite(stored.activityReadAt) ? stored.activityReadAt : 0,
+        };
+      }
+    } catch { persistent.value = false; }
+  }
+  data.value = next;
+  accountKey = uid ? `moodwall:account:${uid}` : '';
+}, { immediate: true, flush: 'sync' });
+
+watch(data, value => {
+  if (!accountKey) return;
+  try {
+    localStorage.setItem(accountKey, JSON.stringify(value));
+    persistent.value = true;
+  } catch { persistent.value = false; }
+}, { deep: true, flush: 'sync' });
+
+export function useLocalAccount() {
+  const bookmarks = computed(() => data.value.bookmarks);
+  function toggleBookmark(id: string) {
+    data.value.bookmarks = bookmarks.value.includes(id)
+      ? bookmarks.value.filter(value => value !== id) : [...bookmarks.value, id];
+  }
+  return {
+    bookmarks, toggleBookmark, persistent,
+    title: computed({ get: () => data.value.title, set: (value: string) => { data.value.title = value; } }),
+    content: computed({ get: () => data.value.content, set: (value: string) => { data.value.content = value; } }),
+    bio: computed({ get: () => data.value.bio, set: (value: string) => { data.value.bio = value; } }),
+    activityReadAt: computed(() => data.value.activityReadAt),
+    isActivityUnread: (id: string, time: number) => time > data.value.activityReadAt && !data.value.readActivities.includes(id),
+    markActivityRead: (id: string) => {
+      if (!data.value.readActivities.includes(id)) data.value.readActivities.push(id);
+    },
+    markAllActivityRead: (time: number) => {
+      data.value.activityReadAt = Math.max(data.value.activityReadAt, time);
+      data.value.readActivities = [];
+    },
+  };
+}

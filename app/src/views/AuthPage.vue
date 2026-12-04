@@ -3,10 +3,11 @@
     <ion-content :fullscreen="true">
       <main class="auth-shell">
         <section class="auth-card" :aria-labelledby="`${formId}-title`">
-          <p class="brand">Moodwall<span aria-hidden="true">●</span></p>
+          <p class="brand"><img src="/favicon.svg" width="42" height="42" alt="" />Moodwall</p>
           <h1 :id="`${formId}-title`">{{ inscription ? 'Créer un compte' : 'Connexion' }}</h1>
-          <p class="subtitle">{{ inscription ? 'Bienvenue sur Moodwall.' : 'Retrouve ton espace Moodwall.' }}</p>
+          <p class="subtitle">{{ inscription ? 'Quelques mots suffisent pour commencer une histoire.' : 'Partage un moment. Retrouve ta communauté.' }}</p>
 
+          <p v-if="error" class="inline-error" role="alert">{{ error }}</p>
           <form @submit.prevent="soumettre">
             <ion-input v-if="inscription" v-model="username" fill="outline" label="Nom d’utilisateur"
               label-placement="floating" autocomplete="username" required :maxlength="50" :disabled="occupe" />
@@ -22,6 +23,7 @@
               required :minlength="6" :disabled="occupe">
               <ion-input-password-toggle slot="end" />
             </ion-input>
+            <router-link v-if="!inscription && !occupe" class="forgot" to="/mot-de-passe-oublie">Mot de passe oublié ?</router-link>
             <ion-button expand="block" type="submit" :disabled="occupe">
               {{ occupe ? 'Patiente…' : inscription ? 'S’inscrire' : 'Se connecter' }}
             </ion-button>
@@ -55,24 +57,26 @@ const router = useRouter();
 const { toast } = useFeedback();
 const formId = computed(() => props.inscription ? 'register' : 'login');
 const email = ref(''), password = ref(''), username = ref(''), confirmation = ref('');
-const occupe = ref(false);
+const occupe = ref(false), error = ref('');
 
 watch(() => props.inscription, () => {
   password.value = '';
   confirmation.value = '';
+  error.value = '';
 });
 
 async function executer(action: () => Promise<unknown>) {
   if (occupe.value) return;
   occupe.value = true;
+  error.value = '';
 
   try {
     await action();
     password.value = '';
     confirmation.value = '';
     await router.replace('/accueil');
-  } catch (error) {
-    void toast(messageErreur(error), 'danger');
+  } catch (failure) {
+    error.value = messageErreur(failure);
   } finally {
     occupe.value = false;
   }
@@ -91,10 +95,9 @@ function google() {
 
 <style scoped>
 ion-content { --background: var(--mw-bg); }
-.auth-shell { min-height: 100%; display: grid; place-items: center; padding: max(30px, env(safe-area-inset-top)) 20px max(30px, env(safe-area-inset-bottom)); }
-.auth-card { width: 100%; max-width: 420px; }
-.brand { margin: 0 0 32px; font-size: 2rem; font-weight: 800; letter-spacing: -0.06em; }
-.brand span { margin-left: 5px; color: var(--mw-accent); font-size: 0.65em; }
+.auth-shell { min-height: 100%; display: grid; place-items: center; padding: max(30px, var(--ion-safe-area-top)) 20px max(30px, var(--ion-safe-area-bottom)); }
+.auth-card { width: 100%; max-width: 440px; padding: 32px 28px; background: var(--mw-surface); border: 1px solid var(--mw-border); border-radius: 28px; box-shadow: var(--mw-shadow); }
+.brand { display: flex; align-items: center; gap: 10px; margin: 0 0 26px; font-size: 2rem; font-weight: 800; letter-spacing: -0.06em; }
 h1 { margin: 0 0 8px; font-size: 1.6rem; font-weight: 700; }
 .subtitle, .switch { margin: 0; color: var(--mw-text-muted); line-height: 1.6; }
 form { margin-top: 24px; }
@@ -104,4 +107,6 @@ ion-button { margin-top: 20px; min-height: 46px; --border-radius: var(--mw-radiu
 .separator::before, .separator::after { content: ''; height: 1px; flex: 1; background: var(--mw-border); }
 .switch { margin-top: 24px; text-align: center; font-size: 0.9rem; }
 a { color: var(--mw-primary); font-weight: 600; }
+.forgot { display: block; width: fit-content; margin: 12px 0 0 auto; padding: 10px 0; font-size: 0.85rem; text-decoration: none; }
+@media (max-width: 380px) { .auth-card { padding: 24px 18px; } .auth-shell { padding-inline: 12px; } }
 </style>

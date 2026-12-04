@@ -1,7 +1,9 @@
-import { computed, onUnmounted, ref } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { suivre } from '../services/moodwall';
 import type { Entree } from '../types/moodwall';
-import { messageErreur } from '../services/auth';
+import { messageErreur, utilisateurConnecte } from '../services/auth';
+import { collection, getDocsFromServer, orderBy, query } from 'firebase/firestore';
+import { db } from '../services/firebase';
 
 const HORS_LIGNE = 'Tu es hors ligne. Vérifie ta connexion puis réessaie.';
 
@@ -11,8 +13,10 @@ const posts = ref<Entree[]>([]), comments = ref<Entree[]>([]), hearts = ref<Entr
 const loaded = ref(false), loadError = ref('');
 let stops: Array<() => void> = [];
 let consommateurs = 0;
+let generation = 0;
 
 function arreter() {
+  generation++;
   stops.forEach(unsubscribe => unsubscribe());
   stops = [];
 }
@@ -25,11 +29,19 @@ function demarrer(forcer = false) {
   if (stops.length && !forcer) return;
   arreter();
   loadError.value = navigator.onLine ? '' : HORS_LIGNE;
+  const currentGeneration = generation;
+  const received = new Set<string>();
+  const receive = (name: string, callback: (rows: Entree[]) => void) => (rows: Entree[]) => {
+    if (currentGeneration !== generation) return;
+    callback(rows);
+    received.add(name);
+    if (received.size === 3) loaded.value = true;
+  };
+  const onError = (error: Error) => { if (currentGeneration === generation) fail(error); };
   stops = [
-    // Le fil est déjà trié côté serveur : plus de `.reverse()` côté client.
-    suivre('posts', rows => { posts.value = rows; loaded.value = true; loadError.value = ''; }, fail, 'desc'),
-    suivre('comments', rows => { comments.value = rows; }, fail),
-    suivre('reactions', rows => { hearts.value = rows; }, fail),
+    suivre('posts', receive('posts', rows => { posts.value = rows; }), onError, 'desc'),
+    suivre('comments', receive('comments', rows => { comments.value = rows; }), onError),
+    suivre('reactions', receive('reactions', rows => { hearts.value = rows; }), onError),
   ];
 }
 
@@ -37,6 +49,35 @@ function retry() {
   loaded.value = false;
   demarrer(true);
 }
+
+// Une actualisation attend la réponse serveur ; les abonnements restent actifs.
+async function refresh() {
+  const currentGeneration = generation;
+  if (!navigator.onLine) { loadError.value = HORS_LIGNE; return; }
+  try {
+    const results = await Promise.all([
+      getDocsFromServer(query(collection(db, 'posts'), orderBy('created_at', 'desc'))),
+      getDocsFromServer(query(collection(db, 'comments'), orderBy('created_at', 'asc'))),
+      getDocsFromServer(query(collection(db, 'reactions'), orderBy('created_at', 'asc'))),
+    ]);
+    if (currentGeneration !== generation) return;
+    const rows = results.map(result => result.docs.map(doc => ({ ...doc.data(), id: doc.id }) as Entree));
+    [posts.value, comments.value, hearts.value] = rows;
+    loaded.value = true;
+    loadError.value = '';
+  } catch (error) {
+    if (currentGeneration === generation) fail(error as Error);
+  }
+}
+
+// Évite de conserver le fil de la session précédente après un changement de compte.
+watch(() => utilisateurConnecte.value?.uid, uid => {
+  generation++;
+  arreter();
+  posts.value = []; comments.value = []; hearts.value = [];
+  loaded.value = false; loadError.value = '';
+  if (uid && consommateurs) demarrer();
+}, { flush: 'sync' });
 
 function horsLigne() { loadError.value = HORS_LIGNE; }
 function enLigne() { demarrer(true); }
@@ -88,6 +129,7 @@ export function useWall() {
     loaded,
     loadError,
     retry,
+    refresh,
     reactionsDuPost: (postId: string) => reactionsParPost.value.get(postId) ?? VIDE,
     commentairesDuPost: (postId: string) => commentairesParPost.value.get(postId) ?? VIDE,
     nbCommentaires: (postId: string) => commentairesParPost.value.get(postId)?.length ?? 0,
