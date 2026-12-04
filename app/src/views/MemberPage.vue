@@ -1,8 +1,8 @@
 <template>
-  <WallLayout title="Profil du membre" back="/accueil">
-    <section class="member-header"><MemberAvatar :name="name" large /><p class="eyebrow">DANS LA COMMUNAUTÉ</p><h1>{{ name }}</h1><p>{{ posts.length }} publication{{ posts.length > 1 ? 's' : '' }} sur Moodwall</p></section>
+  <WallLayout :refresh="refresh" title="Profil du membre" back="/accueil">
+    <section v-if="loaded" class="member-header"><MemberAvatar :name="name" large /><p class="eyebrow">DANS LA COMMUNAUTÉ</p><h1>{{ name }}</h1><p>{{ posts.length }} publication{{ posts.length > 1 ? 's' : '' }} sur Moodwall</p></section>
     <WallState v-if="loadError" role="alert" :icon="cloudOfflineOutline" :message="loadError"><ion-button @click="retry">Réessayer</ion-button></WallState>
-    <WallSkeleton v-else-if="!loaded" />
+    <WallSkeleton v-else-if="!loaded || refreshing" />
     <WallState v-else-if="!posts.length" :icon="personOutline" title="Aucune publication disponible" message="Les publications de ce membre apparaîtront ici." />
     <template v-else><PostCard v-for="p in posts.slice(0, limit)" :key="p.id" :post="p" :hearts="reactionsDuPost(p.id)" :count="nbCommentaires(p.id)" /><ion-button v-if="posts.length > limit" expand="block" fill="outline" @click="limit += 12">Voir plus</ion-button></template>
   </WallLayout>
@@ -18,7 +18,7 @@ import WallState from '../components/WallState.vue';
 import WallSkeleton from '../components/WallSkeleton.vue';
 import { useWall } from '../composables/useWall';
 const props = defineProps<{ id: string }>();
-const { feed, loaded, loadError, retry, reactionsDuPost, nbCommentaires } = useWall();
+const { feed, loaded, loadError, retry, refresh, refreshing, reactionsDuPost, nbCommentaires } = useWall();
 const posts = computed(() => feed.value.filter(post => post.user_id === props.id));
 const name = computed(() => posts.value[0]?.auteur || 'Membre');
 const limit = ref(12);

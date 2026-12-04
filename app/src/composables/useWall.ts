@@ -11,12 +11,16 @@ const HORS_LIGNE = 'Tu es hors ligne. Vérifie ta connexion puis réessaie.';
 // d'écouteurs Firestore doit vivre tant qu'au moins une page consomme le fil.
 const posts = ref<Entree[]>([]), comments = ref<Entree[]>([]), hearts = ref<Entree[]>([]);
 const loaded = ref(false), loadError = ref('');
+const refreshing = ref(false);
+let pendingRefresh: Promise<void> | undefined;
 let stops: Array<() => void> = [];
 let consommateurs = 0;
 let generation = 0;
 
 function arreter() {
   generation++;
+  pendingRefresh = undefined;
+  refreshing.value = false;
   stops.forEach(unsubscribe => unsubscribe());
   stops = [];
 }
@@ -51,7 +55,20 @@ function retry() {
 }
 
 // Une actualisation attend la réponse serveur ; les abonnements restent actifs.
-async function refresh() {
+function refresh(): Promise<void> {
+  if (pendingRefresh) return pendingRefresh;
+  const currentGeneration = generation;
+  refreshing.value = true;
+  pendingRefresh = fetchLatest().finally(() => {
+    if (currentGeneration === generation) {
+      refreshing.value = false;
+      pendingRefresh = undefined;
+    }
+  });
+  return pendingRefresh;
+}
+
+async function fetchLatest() {
   const currentGeneration = generation;
   if (!navigator.onLine) { loadError.value = HORS_LIGNE; return; }
   try {
@@ -129,7 +146,7 @@ export function useWall() {
     loaded,
     loadError,
     retry,
-    refresh,
+    refresh, refreshing,
     reactionsDuPost: (postId: string) => reactionsParPost.value.get(postId) ?? VIDE,
     commentairesDuPost: (postId: string) => commentairesParPost.value.get(postId) ?? VIDE,
     nbCommentaires: (postId: string) => commentairesParPost.value.get(postId)?.length ?? 0,

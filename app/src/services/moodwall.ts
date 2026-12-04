@@ -2,7 +2,7 @@
 // Le schéma est contrôlé par firestore/firestore.rules, pas par CREATE TABLE.
 import { addDoc, collection, doc, getDoc, getDocs, getCountFromServer,
   query, serverTimestamp, where, deleteDoc, updateDoc, setDoc, onSnapshot, orderBy,
-  writeBatch } from 'firebase/firestore';
+  deleteField, writeBatch } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { assurerProfil } from './auth';
 import type { Entree } from '../types/moodwall';
@@ -14,9 +14,9 @@ async function uid() {
   return auth.currentUser.uid;
 }
 
-export async function creerPost(title: string, content: string) {
+export async function creerPost(title: string, content: string, cover = '', labels?: Pick<Entree, 'mood' | 'hashtags'>) {
   return addDoc(collection(db, 'posts'), {
-    user_id: await uid(), auteur: await monNom(), title, content,
+    user_id: await uid(), auteur: await monNom(), title, content, ...labels, ...(cover ? { cover } : {}),
     created_at: serverTimestamp(), updated_at: serverTimestamp(),
   });
 }
@@ -66,12 +66,12 @@ export function suivre(
   }, erreur);
 }
 
-export function modifierPost(id: string, title: string, content: string) {
-  return updateDoc(doc(db, 'posts', id), { title, content, updated_at: serverTimestamp() });
+export function modifierPost(id: string, title: string, content: string, cover?: string, labels?: Pick<Entree, 'mood' | 'hashtags'>) {
+  return updateDoc(doc(db, 'posts', id), { title, content, ...(labels && { mood: labels.mood || deleteField(), hashtags: labels.hashtags?.length ? labels.hashtags : deleteField() }), ...(cover === undefined ? {} : { cover: cover || deleteField() }), updated_at: serverTimestamp() });
 }
 
 export function retirerPost(id: string) {
-  return updateDoc(doc(db, 'posts', id), { supprime: true, title: 'Supprimé', content: 'Supprimé', updated_at: serverTimestamp() });
+  return updateDoc(doc(db, 'posts', id), { supprime: true, mood: deleteField(), hashtags: deleteField(), cover: deleteField(), title: 'Supprimé', content: 'Supprimé', updated_at: serverTimestamp() });
 }
 
 export function modifierCommentaire(id: string, content: string) {

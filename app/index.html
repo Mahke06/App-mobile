@@ -6,9 +6,22 @@
     <meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      .boot { margin: max(32px, env(safe-area-inset-top)) auto; width: min(90%, 540px); }
+      .boot i { display: block; height: 64px; margin-top: 14px; background: currentColor; opacity: .09; border-radius: 12px; }
+      @media (prefers-reduced-motion: no-preference) {
+        .boot i { animation: boot-pulse 1.3s ease-in-out infinite alternate; }
+        @keyframes boot-pulse { to { opacity: .04; } }
+      }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div class="boot" role="status" aria-label="Chargement de Moodwall">
+        <img src="/favicon.svg" alt="" width="40" height="40" />
+        <i></i><i></i>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

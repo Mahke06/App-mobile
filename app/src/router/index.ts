@@ -13,11 +13,11 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../views/TabsPage.vue'),
     children: [
       { path: 'accueil', component: () => import('../views/HomePage.vue'), meta: { authentification: true } },
-      { path: 'publier', component: () => import('../views/EditorPage.vue'), props: true, meta: { authentification: true } },
       { path: 'activite', component: () => import('../views/ActivityPage.vue'), meta: { authentification: true } },
       { path: 'profil', component: () => import('../views/ProfilePage.vue'), props: true, meta: { authentification: true } },
     ],
   },
+  { path: '/publier', component: () => import('../views/EditorPage.vue'), props: true, meta: { authentification: true } },
   { path: '/parametres', component: () => import('../views/SettingsPage.vue'), meta: { authentification: true } },
   { path: '/aide', component: () => import('../views/HelpPage.vue'), meta: { authentification: true } },
   { path: '/membre/:id', component: () => import('../views/MemberPage.vue'), props: true, meta: { authentification: true } },

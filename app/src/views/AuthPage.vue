@@ -1,7 +1,7 @@
 <template>
-  <ion-page>
+  <ion-page class="mw-page">
     <ion-content :fullscreen="true">
-      <main class="auth-shell">
+      <main class="auth-shell" data-page-content>
         <section class="auth-card" :aria-labelledby="`${formId}-title`">
           <p class="brand"><img src="/favicon.svg" width="42" height="42" alt="" />Moodwall</p>
           <h1 :id="`${formId}-title`">{{ inscription ? 'Créer un compte' : 'Connexion' }}</h1>

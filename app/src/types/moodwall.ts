@@ -5,6 +5,9 @@ import type { Timestamp } from 'firebase/firestore';
 export interface Entree {
   id: string;
   user_id: string;
+  mood?: string;
+  hashtags?: string[];
+  cover?: string;
   title?: string;
   content?: string;
   auteur?: string;

@@ -5,11 +5,14 @@ interface LocalAccount {
   bookmarks: string[];
   title: string;
   content: string;
+  mood: string;
+  tagInput: string;
+  cover: string;
   bio: string;
   activityReadAt: number;
   readActivities: string[];
 }
-const empty = (): LocalAccount => ({ bookmarks: [], title: '', content: '', bio: '', activityReadAt: 0, readActivities: [] });
+const empty = (): LocalAccount => ({ bookmarks: [], title: '', content: '', cover: '', mood: '', tagInput: '', bio: '', activityReadAt: 0, readActivities: [] });
 const data = ref<LocalAccount>(empty());
 const persistent = ref(true);
 let accountKey = '';
@@ -27,6 +30,9 @@ watch(() => utilisateurConnecte.value?.uid, uid => {
           bookmarks: Array.isArray(stored.bookmarks) ? stored.bookmarks.filter((id: unknown) => typeof id === 'string') : [],
           title: typeof stored.title === 'string' ? stored.title.slice(0, 255) : '',
           content: typeof stored.content === 'string' ? stored.content.slice(0, 5000) : '',
+          mood: typeof stored.mood === 'string' ? stored.mood : '',
+          tagInput: typeof stored.tagInput === 'string' ? stored.tagInput.slice(0, 200) : '',
+          cover: typeof stored.cover === 'string' && stored.cover.startsWith('data:image/jpeg;base64,') && stored.cover.length <= 120000 ? stored.cover : '',
           bio: typeof stored.bio === 'string' ? stored.bio.slice(0, 160) : '',
           readActivities: Array.isArray(stored.readActivities) ? stored.readActivities.filter((id: unknown) => typeof id === 'string') : [],
           activityReadAt: Number.isFinite(stored.activityReadAt) ? stored.activityReadAt : 0,
@@ -56,6 +62,9 @@ export function useLocalAccount() {
     bookmarks, toggleBookmark, persistent,
     title: computed({ get: () => data.value.title, set: (value: string) => { data.value.title = value; } }),
     content: computed({ get: () => data.value.content, set: (value: string) => { data.value.content = value; } }),
+    mood: computed({ get: () => data.value.mood, set: (value: string) => { data.value.mood = value; } }),
+    tagInput: computed({ get: () => data.value.tagInput, set: (value: string) => { data.value.tagInput = value; } }),
+    cover: computed({ get: () => data.value.cover, set: (value: string) => { data.value.cover = value; } }),
     bio: computed({ get: () => data.value.bio, set: (value: string) => { data.value.bio = value; } }),
     activityReadAt: computed(() => data.value.activityReadAt),
     isActivityUnread: (id: string, time: number) => time > data.value.activityReadAt && !data.value.readActivities.includes(id),

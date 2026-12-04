@@ -21,16 +21,35 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /posts/{id} {
+      function validTag(tags, index) {
+        return index >= tags.size() || (tags[index] is string
+          && tags[index].matches('[\\p{L}\\p{N}_]{1,24}'));
+      }
+      function validLabels() {
+        let data = request.resource.data;
+        let tags = data.get('hashtags', []);
+        return (!('mood' in data) || data.mood in ['Joie', 'Calme', 'Fierté', 'Surprise', 'Tristesse', 'Stress', 'Colère'])
+          && tags is list && tags.size() <= 5 && tags.toSet().size() == tags.size()
+          && validTag(tags, 0) && validTag(tags, 1) && validTag(tags, 2)
+          && validTag(tags, 3) && validTag(tags, 4);
+      }
+      function validCover() {
+        let data = request.resource.data;
+        return !('cover' in data) || (data.get('supprime', false) == false
+          && text(data.cover, 120000) && data.cover.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*'));
+      }
       allow read: if signedIn();
       allow create: if signedIn()
         && request.resource.data.keys().hasAll(['user_id', 'title', 'content', 'created_at', 'updated_at'])
-        && request.resource.data.keys().hasOnly(['user_id', 'title', 'content', 'created_at', 'updated_at', 'auteur'])
+        && request.resource.data.keys().hasOnly(['user_id', 'title', 'content', 'created_at', 'updated_at', 'auteur', 'cover', 'mood', 'hashtags'])
+        && validCover() && validLabels()
         && (!('auteur' in request.resource.data) || request.resource.data.auteur == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username)
         && request.resource.data.user_id == request.auth.uid
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && text(request.resource.data.title, 255) && text(request.resource.data.content, 100000) && dates();
       allow update: if owner()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'content', 'updated_at', 'supprime'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'content', 'updated_at', 'supprime', 'cover', 'mood', 'hashtags'])
+        && validCover() && validLabels()
         && resource.data.get('supprime', false) == false
         && request.resource.data.get('supprime', false) is bool
         && text(request.resource.data.title, 255) && text(request.resource.data.content, 100000) && updated();

@@ -82,3 +82,18 @@ test('le renommage propage l’auteur aux publications et commentaires existants
   const bob = environment.authenticatedContext('bob').firestore();
   await assertFails(updateDoc(doc(bob, 'posts/p1'), { auteur: 'Bob' }));
 });
+
+test('humeur et hashtags facultatifs, validés et modifiables par l’auteur', async () => {
+  const db = await profile();
+  const ref = doc(db, 'posts/labels');
+  await assertSucceeds(setDoc(ref, { user_id: 'alice', title: 'Balade', content: 'Mon récit',
+    mood: 'Calme', hashtags: ['été', 'balade'], ...dates() }));
+  const update = fields => updateDoc(ref, { ...fields, updated_at: serverTimestamp() });
+  await assertSucceeds(update({ mood: 'Joie', hashtags: [] }));
+  await assertFails(update({ mood: 'Inconnu' }));
+  for (const hashtags of [['espace interdit'], ['a', 'a'], ['a','b','c','d','e','f'], [42]]) {
+    await assertFails(update({ hashtags }));
+  }
+  const bob = environment.authenticatedContext('bob').firestore();
+  await assertFails(updateDoc(doc(bob, 'posts/labels'), { mood: 'Stress', updated_at: serverTimestamp() }));
+});

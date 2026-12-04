@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, copyFileSync, cpSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const cap = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 if (!existsSync('android')) execFileSync(cap, ['cap', 'add', 'android'], { stdio: 'inherit' });
@@ -15,5 +15,13 @@ if (!texte.includes('rgcfaIncludeGoogle')) {
   texte += '\next { rgcfaIncludeGoogle = true; androidxCredentialsVersion = \'1.3.0\'; androidxCredentialsPlayServicesAuthVersion = \'1.3.0\' }\n';
   writeFileSync(variables, texte);
 }
+// Installer les icônes Moodwall même après une recréation du projet Android.
+cpSync('scripts/android-icons', 'android/app/src/main/res', { recursive: true });
+const manifestPath = 'android/app/src/main/AndroidManifest.xml';
+let manifest = readFileSync(manifestPath, 'utf8');
+manifest = manifest
+  .replace(/android:icon="[^"]*"/, 'android:icon="@drawable/moodwall_icon"')
+  .replace(/android:roundIcon="[^"]*"/, 'android:roundIcon="@drawable/moodwall_icon"');
+writeFileSync(manifestPath, manifest);
 execFileSync(cap, ['cap', 'sync', 'android'], { stdio: 'inherit' });
 console.log('Android prêt. Pour Google : activer le fournisseur, ajouter le SHA-1 puis retélécharger google-services.json.');

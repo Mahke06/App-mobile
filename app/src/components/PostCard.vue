@@ -1,8 +1,9 @@
 <template>
-  <ion-card class="post">
+  <ion-card class="post" :class="{ 'post-row': !detail }">
+    <router-link v-if="!detail" :to="authorUrl" class="author-avatar" :aria-label="`Profil de ${post.auteur || 'ce membre'}`"><MemberAvatar :name="post.auteur" /></router-link>
     <ion-card-header>
       <div class="byline">
-        <router-link :to="authorUrl" class="author-avatar" :aria-label="`Profil de ${post.auteur || 'ce membre'}`"><MemberAvatar :name="post.auteur" /></router-link>
+        <router-link v-if="detail" :to="authorUrl" class="author-avatar" :aria-label="`Profil de ${post.auteur || 'ce membre'}`"><MemberAvatar :name="post.auteur" /></router-link>
         <div class="who">
           <router-link :to="authorUrl">{{ post.auteur || 'Membre' }}</router-link>
           <ion-note :title="formatDateTime(post.created_at)">{{ formatRelative(post.created_at) }}</ion-note>
@@ -12,13 +13,17 @@
         </ion-button>
       </div>
       <ion-card-title>
-        <router-link v-if="!detail" :to="url">{{ post.title }}</router-link>
+        <router-link v-if="!detail" :to="url">{{ post.title || 'Publication' }}</router-link>
         <span v-else>{{ post.title }}</span>
       </ion-card-title>
     </ion-card-header>
     <ion-card-content>
+      <router-link v-if="post.cover && !detail" :to="url" :aria-label="post.title || 'Ouvrir la publication'">
+        <img class="cover thumbnail" :src="post.cover" alt="" loading="lazy" />
+      </router-link>
+      <img v-else-if="post.cover" class="cover" :src="post.cover" alt="Couverture du récit" />
       <p :class="['body-text', { excerpt: !detail }]">{{ post.content }}</p>
-      <router-link v-if="!detail" class="read-more" :to="url">Lire la publication <span aria-hidden="true">→</span></router-link>
+      <StoryLabels :mood="post.mood" :tags="post.hashtags" />
       <ion-note v-if="modifie" class="modified" :title="formatDateTime(post.updated_at)">{{ modifie }}</ion-note>
       <div class="actions">
         <ion-button fill="clear" size="small" :color="mine ? 'danger' : 'medium'" :aria-pressed="!!mine"
@@ -42,6 +47,7 @@ import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { actionSheetController, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonButton, IonIcon, IonNote } from '@ionic/vue';
 import { bookmark, bookmarkOutline, chatbubbleOutline, ellipsisHorizontal, heart as heartIcon, heartOutline } from 'ionicons/icons';
+import StoryLabels from './StoryLabels.vue';
 import MemberAvatar from './MemberAvatar.vue';
 import { auth } from '../services/firebase';
 import { creerReaction, retirer, retirerPost } from '../services/moodwall';
@@ -96,6 +102,8 @@ async function openMenu() {
 </script>
 
 <style scoped>
+.cover { display: block; max-width: 100%; max-height: 65vh; margin: 4px 0 10px; border-radius: 10px; }
+.thumbnail { width: 100%; height: clamp(90px, 25vw, 156px); object-fit: cover; }
 .post { margin: 16px 0; border: 1px solid var(--mw-border); border-radius: var(--mw-radius); box-shadow: var(--mw-shadow); }
 ion-card-header { padding: 20px 20px 10px; }
 ion-card-content { padding: 0 20px 14px; }
@@ -108,10 +116,24 @@ ion-card-content { padding: 0 20px 14px; }
 ion-card-title { margin-top: 18px; font-size: 1.25rem; font-weight: 750; line-height: 1.35; letter-spacing: -0.035em; overflow-wrap: anywhere; }
 ion-card-title a { color: inherit; text-decoration: none; }
 .body-text { margin: 0; white-space: pre-wrap; line-height: 1.75; overflow-wrap: anywhere; color: var(--mw-text-muted); font-size: 0.95rem; }
-.excerpt { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.read-more { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--mw-primary); text-decoration: none; font-size: 0.85rem; font-weight: 650; }
+.excerpt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .modified { display: block; margin: 8px 0; font-size: 0.75rem; }
 .actions { display: flex; align-items: center; gap: 8px; margin: 12px 0 -4px; border-top: 1px solid var(--mw-border); padding-top: 8px; }
 .actions ion-button { --padding-start: 10px; --padding-end: 10px; margin: 0; }
 .actions .bookmark { margin-left: auto; }
+.post-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: start;
+  margin: 10px 0;
+  padding: 10px 14px 6px;
+  box-shadow: none;
+}
+.post-row > .author-avatar { grid-row: 1 / span 2; margin-top: 3px; }
+.post-row ion-card-header, .post-row ion-card-content { grid-column: 2; padding: 0; }
+.post-row .who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.post-row ion-card-title { margin: 0 0 4px; font-size: 1.05rem; }
+.post-row .body-text { line-height: 1.45; }
+.post-row .actions { margin: 4px 0 0; padding: 0; border: 0; gap: 2px; }
 </style>

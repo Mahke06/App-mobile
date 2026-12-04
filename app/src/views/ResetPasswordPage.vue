@@ -4,7 +4,7 @@
       <span class="reset-icon"><ion-icon :icon="sent ? mailOutline : keyOutline" aria-hidden="true" /></span>
       <p class="eyebrow">UN NOUVEAU DÉPART</p>
       <h1>{{ sent ? 'Vérifie ta boîte mail' : 'Mot de passe oublié ?' }}</h1>
-      <template v-if="sent"><p>Si un compte correspond à cette adresse, tu recevras un lien pour choisir un nouveau mot de passe. Pense à vérifier les courriers indésirables.</p><ion-button expand="block" router-link="/login">Retour à la connexion</ion-button><ion-button expand="block" fill="clear" @click="sent = false">Utiliser une autre adresse</ion-button></template>
+      <template v-if="sent"><p>Si un compte correspond à cette adresse, tu recevras un lien pour choisir un nouveau mot de passe. Pense à vérifier les courriers indésirables.</p><ion-button fill="clear" router-link="/login" aria-label="Retour à la connexion" title="Retour à la connexion"><ion-icon slot="icon-only" :icon="chevronBackOutline" aria-hidden="true" /></ion-button><ion-button expand="block" fill="clear" @click="sent = false">Utiliser une autre adresse</ion-button></template>
       <form v-else @submit.prevent="submit"><p>Indique l’adresse e-mail de ton compte pour recevoir un lien de réinitialisation.</p><ion-input v-model="email" type="email" fill="outline" label="Adresse e-mail" label-placement="floating" autocomplete="email" required :disabled="busy" /><p v-if="error" class="inline-error" role="alert">{{ error }}</p><ion-button expand="block" type="submit" :disabled="busy || !email.trim()">{{ busy ? 'Envoi en cours…' : 'Envoyer le lien' }}</ion-button></form>
     </section>
   </WallLayout>
@@ -12,7 +12,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { IonButton, IonIcon, IonInput } from '@ionic/vue';
-import { keyOutline, mailOutline } from 'ionicons/icons';
+import { chevronBackOutline, keyOutline, mailOutline } from 'ionicons/icons';
 import WallLayout from '../components/WallLayout.vue';
 import { reinitialiserMotDePasse, messageErreur } from '../services/auth';
 const email = ref(''), error = ref(''), busy = ref(false), sent = ref(false);

@@ -1,18 +1,15 @@
 <template>
-  <WallLayout title="Discussion" back="/accueil">
+  <WallLayout :refresh="refresh" title="Discussion" back="/accueil">
     <WallState v-if="loadError" role="alert" :icon="cloudOfflineOutline"
       title="Connexion interrompue" :message="loadError">
       <ion-button fill="outline" @click="retry"><ion-icon :icon="refreshOutline" slot="start" />Réessayer</ion-button>
     </WallState>
 
-    <div v-else-if="!loaded" class="loading" role="status">
-      <ion-spinner name="crescent" />
-      <p>Chargement de la discussion…</p>
-    </div>
+    <WallSkeleton v-else-if="!loaded || refreshing" :count="2" />
 
     <WallState v-else-if="!post" :icon="alertCircleOutline"
       title="Publication introuvable" message="Elle a peut-être été supprimée.">
-      <ion-button router-link="/accueil">Retour au fil</ion-button>
+      <ion-button fill="clear" router-link="/accueil" aria-label="Retour au fil" title="Retour au fil"><ion-icon slot="icon-only" :icon="chevronBackOutline" aria-hidden="true" /></ion-button>
     </WallState>
 
     <template v-else>
@@ -76,10 +73,11 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { IonButton, IonCard, IonCardContent, IonFooter, IonIcon, IonNote, IonSpinner,
+import { IonButton, IonCard, IonCardContent, IonFooter, IonIcon, IonNote,
   IonTextarea, IonToolbar, onIonViewWillEnter } from '@ionic/vue';
-import { alertCircleOutline, cloudOfflineOutline, paperPlaneOutline, refreshOutline } from 'ionicons/icons';
+import { chevronBackOutline, alertCircleOutline, cloudOfflineOutline, paperPlaneOutline, refreshOutline } from 'ionicons/icons';
 import WallLayout from '../components/WallLayout.vue';
+import WallSkeleton from '../components/WallSkeleton.vue';
 import WallState from '../components/WallState.vue';
 import PostCard from '../components/PostCard.vue';
 import MemberAvatar from '../components/MemberAvatar.vue';
@@ -92,7 +90,7 @@ import type { Entree } from '../types/moodwall';
 import { formatDateTime, formatModification, formatRelative } from '../utils/format';
 
 const { id } = defineProps<{ id: string }>();
-const { feed, loaded, loadError, retry, reactionsDuPost, commentairesDuPost } = useWall();
+const { feed, loaded, loadError, retry, refresh, refreshing, reactionsDuPost, commentairesDuPost } = useWall();
 const { run, enCours } = useAction();
 const { toast, confirmer } = useFeedback();
 const post = computed(() => feed.value.find(p => p.id === id));
@@ -138,9 +136,6 @@ async function supprimer(commentId: string) {
 </script>
 
 <style scoped>
-.loading { display: grid; justify-items: center; gap: 10px; padding: 48px 16px; text-align: center; color: var(--mw-text-muted); }
-.loading p { margin: 0; line-height: 1.5; }
-.loading ion-spinner { color: var(--mw-primary); }
 .comments-title { margin: 26px 2px 10px; font-size: 1.1rem; font-weight: 700; }
 .comment, .empty { margin: 12px 0; border: 1px solid var(--mw-border); border-radius: var(--mw-radius); box-shadow: none; }
 .comment-head { display: flex; align-items: center; gap: 10px; }

@@ -9,12 +9,13 @@
       <dt>Suivre les échanges</dt><dd>L’onglet Activité regroupe les commentaires et les cœurs reçus sur tes publications. Ce sont des interactions dans l’application, sans notifications push.</dd>
     </dl></section>
     <section class="help-card"><h2>Bien vivre ensemble</h2><p>Échange avec respect, même quand les avis diffèrent. Évite de partager tes informations privées ou celles d’une autre personne.</p><p>Les publications et commentaires sont visibles par les membres connectés de Moodwall.</p></section>
-    <section class="help-card"><h2>Une difficulté ?</h2><p>En cas de chargement interrompu, vérifie ta connexion puis utilise Réessayer. Tu peux aussi tirer le fil vers le bas pour l’actualiser.</p><p>Les favoris, brouillons et préférences sont locaux : ils ne sont pas synchronisés entre les appareils et peuvent disparaître si les données de l’application sont effacées.</p><ion-button fill="outline" expand="block" router-link="/accueil">Retour au fil</ion-button></section>
+    <section class="help-card"><h2>Une difficulté ?</h2><p>En cas de chargement interrompu, vérifie ta connexion puis utilise Réessayer. Tu peux aussi tirer le fil vers le bas pour l’actualiser.</p><p>Les favoris, brouillons et préférences sont locaux : ils ne sont pas synchronisés entre les appareils et peuvent disparaître si les données de l’application sont effacées.</p><ion-button fill="clear" router-link="/accueil" aria-label="Retour au fil" title="Retour au fil"><ion-icon slot="icon-only" :icon="chevronBackOutline" aria-hidden="true" /></ion-button></section>
     <p class="version">Moodwall · Un espace pour les petits moments.</p>
   </WallLayout>
 </template>
 <script setup lang="ts">
-import { IonButton } from '@ionic/vue';
+import { chevronBackOutline } from 'ionicons/icons';
+import { IonButton, IonIcon } from '@ionic/vue';
 import WallLayout from '../components/WallLayout.vue';
 </script>
 <style scoped>
