@@ -1,5 +1,5 @@
 <template>
-  <ion-card class="post" :class="{ 'post-row': !detail }">
+  <ion-card class="post" :class="{ 'post-row': !detail }" @click="openPost">
     <router-link v-if="!detail" :to="authorUrl" class="author-avatar" :aria-label="`Profil de ${post.auteur || 'ce membre'}`"><MemberAvatar :name="post.auteur" /></router-link>
     <ion-card-header>
       <div class="byline">
@@ -18,10 +18,11 @@
       </ion-card-title>
     </ion-card-header>
     <ion-card-content>
-      <router-link v-if="post.cover && !detail" :to="url" :aria-label="post.title || 'Ouvrir la publication'">
-        <img class="cover thumbnail" :src="post.cover" alt="" loading="lazy" />
-      </router-link>
-      <img v-else-if="post.cover" class="cover" :src="post.cover" alt="Couverture du récit" />
+      <button v-if="post.cover" type="button" class="cover-button" :aria-label="detail ? 'Ouvrir et agrandir la photo' : 'Lire la publication complète'"
+        @click="openCover" @contextmenu.prevent>
+        <img class="cover" :class="{ thumbnail: !detail }" :src="post.cover" alt="Couverture du récit"
+          loading="lazy" draggable="false" @dragstart.prevent />
+      </button>
       <p :class="['body-text', { excerpt: !detail }]">{{ post.content }}</p>
       <StoryLabels :mood="post.mood" :tags="post.hashtags" />
       <ion-note v-if="modifie" class="modified" :title="formatDateTime(post.updated_at)">{{ modifie }}</ion-note>
@@ -47,6 +48,7 @@ import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { actionSheetController, IonCard, IonCardHeader, IonCardTitle, IonCardContent, IonButton, IonIcon, IonNote } from '@ionic/vue';
 import { bookmark, bookmarkOutline, chatbubbleOutline, ellipsisHorizontal, heart as heartIcon, heartOutline } from 'ionicons/icons';
+import { viewedImage } from '../composables/useImageViewer';
 import StoryLabels from './StoryLabels.vue';
 import MemberAvatar from './MemberAvatar.vue';
 import { auth } from '../services/firebase';
@@ -68,6 +70,19 @@ const mine = computed(() => props.hearts.find(h => h.user_id === auth.currentUse
 const saved = computed(() => bookmarks.value.includes(props.post.id));
 const modifiable = computed(() => props.post.user_id === auth.currentUser?.uid);
 const modifie = computed(() => formatModification(props.post.created_at, props.post.updated_at));
+
+function openPost(event: MouseEvent) {
+  if (props.detail) return;
+  // Les profils, réactions et menus gardent leur propre action.
+  if (event.composedPath().some(node => node instanceof Element
+    && node.matches('a, button, ion-button'))) return;
+  void router.push(url.value);
+}
+
+function openCover() {
+  if (props.detail) viewedImage.value = props.post.cover || '';
+  else void router.push(url.value);
+}
 
 function toggle() {
   const actuelle = mine.value;
@@ -102,8 +117,9 @@ async function openMenu() {
 </script>
 
 <style scoped>
-.cover { display: block; max-width: 100%; max-height: 65vh; margin: 4px 0 10px; border-radius: 10px; }
-.thumbnail { width: 100%; height: clamp(90px, 25vw, 156px); object-fit: cover; }
+.cover-button { display: block; width: 100%; padding: 0; background: transparent; text-align: left; border-radius: 10px; }
+.cover { -webkit-touch-callout: none; user-select: none; display: block; max-width: 100%; max-height: 65vh; margin: 4px 0 10px; border-radius: 10px; }
+.thumbnail { width: 100%; height: auto; aspect-ratio: 4 / 3; max-height: none; object-fit: cover; }
 .post { margin: 16px 0; border: 1px solid var(--mw-border); border-radius: var(--mw-radius); box-shadow: var(--mw-shadow); }
 ion-card-header { padding: 20px 20px 10px; }
 ion-card-content { padding: 0 20px 14px; }
@@ -122,6 +138,7 @@ ion-card-title a { color: inherit; text-decoration: none; }
 .actions ion-button { --padding-start: 10px; --padding-end: 10px; margin: 0; }
 .actions .bookmark { margin-left: auto; }
 .post-row {
+  cursor: pointer;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: 10px;

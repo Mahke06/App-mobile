@@ -58,9 +58,9 @@ watch(() => route.path, path => {
 const { unread } = useActivity();
 </script>
 <style scoped>
-.brand-header { padding: calc(10px + var(--ion-safe-area-top, 0px)) 16px 6px; background: var(--mw-bg); }
+.brand-header { padding: calc(4px + var(--ion-safe-area-top, 0px)) max(16px, var(--ion-safe-area-right, 0px)) 2px max(16px, var(--ion-safe-area-left, 0px)); background: var(--mw-bg); }
 .brand { display: inline-flex; align-items: center; gap: 9px; color: var(--mw-text); text-decoration: none; font-size: 1.25rem; font-weight: 800; }
-.tabs-shell { position: relative; flex: 1; min-height: 0; }
+.tabs-shell { position: relative; flex: 1; min-height: 0; --ion-safe-area-top: 0px; }
 .search-toggle {
   flex: 1;
   display: grid;
